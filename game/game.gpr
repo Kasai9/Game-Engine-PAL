@@ -1,6 +1,4 @@
-
 project Game is
-   for Source_Dirs use ("src/player", "tests");
-   for Main use ("test_player_logic.adb", "ascii_demo.adb");
+   for Source_Dirs use ("src/player", "src/loop", "tests");
+   for Main use ("test_player_logic.adb", "ascii_demo.adb", "frame_loop_test.adb");
 end Game;
-
