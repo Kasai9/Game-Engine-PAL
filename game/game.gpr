@@ -1,4 +1,26 @@
+with "yarlib";
+
 project Game is
    for Source_Dirs use ("src/player", "src/loop", "tests");
-   for Main use ("test_player_logic.adb", "ascii_demo.adb", "frame_loop_test.adb");
+   for Main use ("test_player_logic.adb", "ascii_demo.adb", "frame_loop_test.adb", "window_demo.adb");
+
+package Compiler is
+      for Default_Switches ("Ada") use
+        ("-gnat2022", "-gnata", "-gnatwa", "-gnatVa", "-g", "-O2");
+   end Compiler;
+
+Msys_Lib := external ("YARLIB_MSYS_LIB",
+                      external ("LOCALAPPDATA", "") & "/alire/cache/msys64/mingw64/lib");
+
+   package Linker is
+      case Yarlib.Host_OS is
+         when "windows" => for Default_Switches ("Ada") use ("-L" & Msys_Lib);
+         when others    => null;
+      end case;
+   end Linker;
+
+   package Binder is
+      for Switches ("Ada") use ("-Es");
+   end Binder;
 end Game;
+

@@ -43,6 +43,7 @@ package body Game.Frame_Loop is
       Alpha : Frame_Duration;
    begin
       while not Done loop
+         Poll;
          Advance (S, Last, Steps, Alpha);
          for I in 1 .. Steps loop
             Update (Step_Dt);

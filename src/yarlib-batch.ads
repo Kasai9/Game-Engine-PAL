@@ -1,8 +1,5 @@
 --  The batch: every drawn thing is a textured, coloured quad, and every
---  quad goes through here. raylib calls this rlgl. PLACEHOLDER in the
---  seed: Push_Quad reports Ok = False, so nothing is drawn until
---  milestone 1. The window opens, Clear_Background works, and the
---  console counts what was dropped.
+--  quad goes through here. raylib calls this rlgl.
 --
 --  Why a batch: a GPU draws a million triangles in one call and ten
 --  thousand calls of one triangle each at a crawl. So we collect
@@ -102,9 +99,5 @@ package Yarlib.Batch with SPARK_Mode is
                             else B.Vertex_Count = B.Vertex_Count'Old
                                  and then B.Call_Count = B.Call_Count'Old);
    --  Ok = False: full (vertices or calls). Caller flushes and retries.
-
-   Dropped : Natural := 0;
-   --  Quads refused because the placeholder is not written. Reported
-   --  by Close_Window. Delete this when milestone 1 lands.
 
 end Yarlib.Batch;

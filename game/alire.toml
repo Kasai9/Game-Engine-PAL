@@ -1,0 +1,21 @@
+name = "yarlib_game"
+description = "yarlib ASCII game in window"
+executables = ["window_demo"]
+version = "0.1.0-dev"
+authors = ["Olivier Henley"]
+maintainers = ["Olivier Henley <henley@adacore.com>"]
+maintainers-logins = ["ohenley"]
+licenses = "Apache-2.0"
+
+project-files = ["game.gpr"]
+
+[[depends-on]]
+yarlib = "*"
+
+[[pins]]
+yarlib = { path = ".." }
+bedrock = { path = "../vendor/bedrock" }
+
+[gpr-set-externals]
+YARLIB_PLATFORM = "sdl3"
+YARLIB_RENDERER = "opengl"
