@@ -1,9 +1,16 @@
 
 project Game is
-   for Source_Dirs use ("src/player", "src/prefabs", "src/loop", "tests");
+   for Source_Dirs use
+     ("src/player",
+      "src/prefabs",
+      "src/levels",
+      "src/loop",
+      "tests");
+
    for Main use
      ("test_player_logic.adb",
       "ascii_demo.adb",
       "test_prefabs.adb",
-      "frame_loop_test.adb");
+      "frame_loop_test.adb",
+      "test_level_data.adb");
 end Game;
