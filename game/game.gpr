@@ -12,5 +12,6 @@ project Game is
       "ascii_demo.adb",
       "test_prefabs.adb",
       "frame_loop_test.adb",
-      "test_level_data.adb");
+      "test_level_data.adb",
+      "menu_demo.adb");
 end Game;

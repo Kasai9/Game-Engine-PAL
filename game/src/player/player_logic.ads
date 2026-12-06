@@ -1,32 +1,33 @@
---Andres Reyes
---02NOV2026
 
+-- Andres Reyes
+-- 02NOV2026
 
---create package for player logic
+with Level_Data;
+
+-- Defines player position and movement behavior.
 package Player_Logic is
 
-Left_Wall  : constant Integer := 0;
-Right_Wall : constant Integer := 10;
+   -- Boundaries used by the original movement prototype.
+   Left_Wall  : constant Integer := 0;
+   Right_Wall : constant Integer := 10;
 
---stores the player postion on the game grid
---create a type called Player_State that holds multiple fields for player info aka a record
---record of two integers for position on grid. x and y
---end record, same as } 
-type Player_State is record
-   x: Integer := 0;
-   y: Integer := 0;
-end record;
+   -- Stores the player's current position on the game grid.
+   type Player_State is record
+      X : Integer := 0;
+      Y : Integer := 0;
+   end record;
 
---moves player to the right aka a void function taking in an argument as "Player" and getting and setting x to the right
---procedure Move_right (Player: in out Player_State);
+   -- Original movement procedure used by the ASCII prototype.
+   procedure Move
+     (Player  : in out Player_State;
+      Delta_X : Integer);
 
---moves player by delta x
-procedure Move
-   (Player: in out Player_State;
-   Delta_X: Integer);
+   -- Moves the player horizontally through a loaded level.
+   -- Solid objects block movement and map boundaries are enforced.
+   -- Item collection and other interactions are handled separately.
+   procedure Move
+     (Player  : in out Player_State;
+      Delta_X : Integer;
+      Level   : Level_Data.Level_Map);
 
-
---close package  
 end Player_Logic;
-
-
