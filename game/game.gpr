@@ -8,6 +8,7 @@ project Game is
       "src/prefabs",
       "src/levels",
       "src/loop",
+      "src/world",
       "tests");
 
    for Main use
@@ -17,7 +18,8 @@ project Game is
       "frame_loop_test.adb",
       "test_level_data.adb",
       "menu_demo.adb",
-      "window_demo.adb");
+      "window_demo.adb",
+      "test_game_world.adb");
 
    package Compiler is
       for Default_Switches ("Ada") use
