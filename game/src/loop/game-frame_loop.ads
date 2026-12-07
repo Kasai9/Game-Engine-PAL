@@ -44,6 +44,7 @@ package Game.Frame_Loop is
    --  Thin wrapper: reads Ada.Real_Time.Clock, calls Tick.
 
    generic
+      with procedure Poll;
       with procedure Update (Dt : Frame_Duration);
       with procedure Draw (Alpha : Frame_Duration);
       with function Done return Boolean;

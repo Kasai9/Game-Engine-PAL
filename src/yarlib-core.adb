@@ -1,5 +1,4 @@
 with Ada.Numerics.Elementary_Functions;
-with Ada.Text_IO;
 with Bedrock.Buffers;
 with Bedrock.Input;
 with Bedrock.Screen; use type Bedrock.Screen.Pixels;
@@ -77,11 +76,7 @@ package body Yarlib.Core is
          Platform.Close;
          Ctx.Open := False;
       end if;
-      if Batch.Dropped > 0 then
-         Ada.Text_IO.Put_Line
-           ("yarlib: batch dropped" & Batch.Dropped'Image & " quads (milestone 1 not done)");
-         Batch.Dropped := 0;
-      end if;
+
    end Close_Window;
 
    function Screen_Width (Ctx : Context) return Positive is (Ctx.Width);
@@ -249,7 +244,6 @@ package body Yarlib.Core is
       if not Ok then
          Flush (Ctx);
          Batch.Push_Quad (Ctx.B, Tex, Q, UV, C, Ok);
-         --  Still False only while Push_Quad is the placeholder.
       end if;
    end Submit;
 
