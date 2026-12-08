@@ -1,5 +1,5 @@
 
-# Game Engine PAL — Game Logic API Contract
+# Game Engine PAL — API Contract
 
 **Project:** Game Engine PAL
 **Team:** M13 — Andres Reyes Fragoso, Chase Grigsby, Jacob Napoles

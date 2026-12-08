@@ -6,7 +6,7 @@ config/
 *.o
 *.ali
 gnatprove/
-*.png
+/showcase/shot.png
 out.txt
 *.rec
 bad.scene
