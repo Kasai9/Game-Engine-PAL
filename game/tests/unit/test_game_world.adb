@@ -1,4 +1,3 @@
-
 with Ada.Text_IO;
 with Ada.Strings.Unbounded;
 with Level_Data;
@@ -213,6 +212,192 @@ begin
          Check (Rejected, "Out-of-bounds positions are rejected");
       end;
    end if;
+
+   -- Check collision against the current world.
+   Check
+     (Game_World.Is_Blocked (World, 1, 1),
+      "Wall blocks movement");
+
+   Check
+     (not Game_World.Is_Blocked (World, 2, 2),
+      "Empty space does not block movement");
+
+   Check
+     (Game_World.Is_Blocked (World, 0, 1)
+      and then Game_World.Is_Blocked (World, 1, 0)
+      and then
+        Game_World.Is_Blocked (World, Game_World.Width (World) + 1, 1)
+      and then
+        Game_World.Is_Blocked (World, 1, Game_World.Height (World) + 1),
+      "Positions outside the map are blocked");
+
+   -- Find the crate and key in the loaded level.
+   declare
+      Crate_Id : Natural := 0;
+      Key_Id   : Natural := 0;
+      Wall_Id  : Natural := 0;
+   begin
+      for I in 1 .. Game_World.Entity_Count (World) loop
+         declare
+            Entity : constant Game_World.Entity_State :=
+              Game_World.Get_Entity (World, Game_World.Entity_Id (I));
+         begin
+            if Entity.Kind = Prefab_Registry.Wooden_Crate then
+               Crate_Id := I;
+            elsif Entity.Kind = Prefab_Registry.Key_Item then
+               Key_Id := I;
+            elsif Entity.Kind = Prefab_Registry.Brick_Wall
+              and then Wall_Id = 0
+            then
+               Wall_Id := I;
+            end if;
+         end;
+      end loop;
+
+      Check (Crate_Id /= 0, "Test level contains a crate");
+      Check (Key_Id /= 0, "Test level contains a collectible");
+      Check (Wall_Id /= 0, "Test level contains a wall");
+
+      if Key_Id /= 0 then
+         declare
+            Key : constant Game_World.Entity_State :=
+              Game_World.Get_Entity
+                (World, Game_World.Entity_Id (Key_Id));
+         begin
+            Check
+              (not Game_World.Is_Blocked (World, Key.X, Key.Y),
+               "Collectible does not block movement");
+         end;
+      end if;
+
+      if Crate_Id /= 0 then
+         declare
+            Crate : constant Game_World.Entity_State :=
+              Game_World.Get_Entity
+                (World, Game_World.Entity_Id (Crate_Id));
+
+            New_X : constant Positive := Crate.X + 1;
+         begin
+            Check
+              (Game_World.Is_Blocked (World, Crate.X, Crate.Y),
+               "Crate blocks its original position");
+
+            Check
+              (not Game_World.Is_Blocked (World, New_X, Crate.Y),
+               "Space next to crate is initially clear");
+
+            -- Move the crate into the adjacent empty cell.
+            Game_World.Set_Entity_Position
+              (World, Game_World.Entity_Id (Crate_Id),
+               New_X, Crate.Y);
+
+            Check
+              (not Game_World.Is_Blocked (World, Crate.X, Crate.Y),
+               "Moving crate clears its old collision");
+
+            Check
+              (Game_World.Is_Blocked (World, New_X, Crate.Y),
+               "Moving crate updates its collision");
+
+            Game_World.Set_Entity_Active
+              (World, Game_World.Entity_Id (Crate_Id), False);
+
+            Check
+              (not Game_World.Is_Blocked (World, New_X, Crate.Y),
+               "Inactive crate no longer blocks movement");
+
+            -- Reset restores the crate's original position and state.
+            Game_World.Reset (World);
+
+            Check
+              (Game_World.Is_Blocked (World, Crate.X, Crate.Y)
+               and then
+               not Game_World.Is_Blocked (World, New_X, Crate.Y),
+               "Reset restores original crate collision");
+         end;
+      end if;
+
+      if Wall_Id /= 0 then
+         declare
+            Wall : constant Game_World.Entity_State :=
+              Game_World.Get_Entity
+                (World, Game_World.Entity_Id (Wall_Id));
+         begin
+            Game_World.Set_Entity_Active
+              (World, Game_World.Entity_Id (Wall_Id), False);
+
+            Check
+              (not Game_World.Is_Blocked (World, Wall.X, Wall.Y),
+               "Inactive wall no longer blocks movement");
+
+            Game_World.Reset (World);
+
+            Check
+              (Game_World.Is_Blocked (World, Wall.X, Wall.Y),
+               "Reset restores wall collision");
+         end;
+      end if;
+   end;
+   -- Check that visibility is independent of gameplay activity.
+   declare
+      Wall_Id : Natural := 0;
+   begin
+      -- Find an existing wall.
+      for I in 1 .. Game_World.Entity_Count (World) loop
+         declare
+            Entity : constant Game_World.Entity_State :=
+              Game_World.Get_Entity
+                (World, Game_World.Entity_Id (I));
+         begin
+            if Entity.Kind = Prefab_Registry.Brick_Wall then
+               Wall_Id := I;
+               exit;
+            end if;
+         end;
+      end loop;
+
+      Check (Wall_Id /= 0, "Visibility test has a wall");
+
+      if Wall_Id /= 0 then
+         declare
+            Id : constant Game_World.Entity_Id :=
+              Game_World.Entity_Id (Wall_Id);
+
+            Wall : constant Game_World.Entity_State :=
+              Game_World.Get_Entity (World, Id);
+         begin
+            -- Hide the wall without deactivating it.
+            Game_World.Set_Entity_Visible (World, Id, False);
+
+            Check
+              (not Game_World.Get_Entity (World, Id).Visible,
+               "Entity can be hidden");
+
+            Check
+              (Game_World.Get_Entity (World, Id).Active,
+               "Hidden entity remains active");
+
+            Check
+              (Game_World.Is_Blocked (World, Wall.X, Wall.Y),
+               "Hidden solid entity still blocks movement");
+
+            -- Restore its visibility.
+            Game_World.Set_Entity_Visible (World, Id, True);
+
+            Check
+              (Game_World.Get_Entity (World, Id).Visible,
+               "Entity visibility can be restored");
+
+            -- Verify that resetting also restores visibility.
+            Game_World.Set_Entity_Visible (World, Id, False);
+            Game_World.Reset (World);
+
+            Check
+              (Game_World.Get_Entity (World, Id).Visible,
+               "World reset restores entity visibility");
+         end;
+      end if;
+   end;
 
    if Failed then
       raise Program_Error with "Game world tests failed";

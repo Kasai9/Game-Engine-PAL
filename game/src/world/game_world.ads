@@ -1,4 +1,3 @@
-
 with Level_Data;
 with Prefab_Registry;
 
@@ -54,6 +53,18 @@ package Game_World is
      (World  : in out World_State;
       Id     : Entity_Id;
       Active : Boolean);
+
+   -- Changes whether an object should be rendered.
+   procedure Set_Entity_Visible
+     (World   : in out World_State;
+      Id      : Entity_Id;
+      Visible : Boolean);
+
+   -- Checks whether a position is blocked by an active solid object.
+   -- Positions outside the level are always blocked.
+   function Is_Blocked
+     (World : World_State;
+      X, Y  : Integer) return Boolean;
 
    -- Returns the loaded map's dimensions.
    function Width

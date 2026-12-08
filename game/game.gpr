@@ -1,4 +1,3 @@
-
 with "yarlib";
 
 project Game is
@@ -25,7 +24,13 @@ project Game is
       "test_level_data.adb",
       "menu_demo.adb",
       "window_demo.adb",
-      "test_game_world.adb");
+      "test_game_world.adb",
+      "test_game_interactions.adb",
+      "test_game_actions.adb",
+      "test_player_physics.adb",
+      "test_game_commands.adb",
+      "test_game_simulation.adb",
+      "test_game_render_view.adb");
 
    package Compiler is
       for Default_Switches ("Ada") use
