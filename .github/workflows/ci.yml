@@ -14,16 +14,22 @@ jobs:
         run: alr -n build
       - name: Tests
         run: |
-          cd tests
+          cd tests/library
           alr -n build
-          ./bin/tests
+          cd ../..
+          mkdir -p tests/output/library
+          cd tests/output/library
+          ../../library/bin/tests
       - name: Engine (fetches escape by URL pin)
         run: |
           cd engine
           alr -n build
-          cd tests
+          cd ../tests/engine
           alr -n build
-          ./bin/engine_tests
+          cd ../..
+          mkdir -p tests/output/engine
+          cd tests/output/engine
+          ../../engine/bin/engine_tests
       - name: Layering
         run: |
           # Games never reach below the API.
@@ -45,6 +51,8 @@ jobs:
             sudo cmake --install sdl3/build
             sudo ldconfig
           fi
+      - name: Complete first-party PAL tests
+        run: bash scripts/pal.sh test all
       - name: Showcases open a window under Xvfb, replay a session, and are deterministic
         run: |
           cd showcase

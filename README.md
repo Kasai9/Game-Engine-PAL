@@ -94,10 +94,10 @@ src/yarlib-console.ads      lines in, lines out; a registry of handlers         
 ports/platform/{null,sdl3}  no window / SDL3 window + GL 2.1 context (200-line binding)
 ports/renderer/{software,opengl}  Raster into a Bedrock image / GL 1.1 client arrays, no loader
 showcase/                   arena: Init/Update/Draw, console commands, --record/--replay/--frames
-tests/                      raster, batch, input, core, camera, loop+replay, console  57 checks
+tests/library/              raster, batch, input, core, camera, loop+replay, console  57 checks
 engine/src/                 Components, World (escape assembly), Scene, Systems, Commands   done
 engine/showcase/            arena2: the arena as arena.scene; edit it live
-engine/tests/               scene grammar, console, and the escape-gated behaviour   15 checks
+tests/engine/               scene grammar, console, and the escape-gated behaviour   15 checks
 editor/README.md            the contract for the adi2 editor                      contract only
 ```
 
@@ -136,6 +136,15 @@ Read `ARCHITECTURE.md` before touching anything.
 
 ## Build
 
+First-party test sources are consolidated under tests/game/, tests/library/,
+and tests/engine/. From the repository root, use .\scripts\pal.ps1 test all
+on Windows or bash scripts/pal.sh test all on macOS/Linux. This builds and
+runs all 12 PAL tests, the Python 3 PNG verifier, and the library/engine suites.
+Generated fixtures belong under ignored tests/output/. The 16 game programs
+still build into game/bin/; demos live in game/demos/. The permanent sprite
+generator is never run by the test command. This reorganization has not yet
+been built or regression-tested; earlier results describe the previous layout.
+
 Six [Alire](https://alire.ada.dev) crates. The root pins bedrock by
 URL; the engine pins escape by URL; the others pin their parent by
 path. Each picks its ports with `gpr-set-externals`; the library
@@ -143,10 +152,10 @@ defaults to `null`/`software`.
 
 ```
 alr build                                        # library
-cd tests    && alr build && ./bin/tests          # null platform, software renderer
+(cd tests/library && alr build) && mkdir -p tests/output/library && (cd tests/output/library && ../../library/bin/tests)
 cd showcase && alr build && ./bin/arena          # SDL3 + OpenGL
 cd engine   && alr build                         # fetches escape from GitHub
-cd engine/tests    && alr build && ./bin/engine_tests
+(cd tests/engine && alr build) && mkdir -p tests/output/engine && (cd tests/output/engine && ../../engine/bin/engine_tests)
 cd engine/showcase && alr build && ./bin/arena2 arena.scene
 alr with gnatprove && alr exec -- gnatprove -P yarlib.gpr --mode=flow
 ```

@@ -14,12 +14,12 @@ placeholders until they land it (October). Until then:
 
 - `arena2` loads a scene and reports `cannot attach name (escape
   milestone 1?)` on line 3; entities exist but hold nothing.
-- `engine/tests` prints eight TODO lines and passes.
+- `tests/engine` prints eight TODO lines and passes.
 - Everything in this crate compiles and runs; it just has nothing to
   operate on.
 
 When escape lands, set `Escape_Milestone := 1` in
-`engine/tests/src/engine_tests.adb` and the TODOs must pass. Both
+`tests/engine/src/engine_tests.adb` and the TODOs must pass. Both
 teams see the same window until both milestones land; that is the
 point of the program.
 
@@ -36,5 +36,10 @@ src/yarlib-engine-systems.ads      Lifetime, Movement, Bounce, Render; Register_
 src/yarlib-engine-commands.ads     scene, spawn, kill, set, entities
 showcase/arena.scene               the arena as data
 showcase/src/arena2.adb            the game: ship control and a spinner; the rest is data
-tests/                             grammar and console now; behaviour when escape lands
+../tests/engine/                   grammar and console now; behaviour when escape lands
 ```
+
+The test crate now lives at repository-root tests/engine/. Its Alire pins
+refer to ../../engine and ../../vendor/bedrock. Run pal test all from the
+repository root to build it and run scene fixtures under tests/output/engine/.
+The move preserves escape milestone gating; it has not yet been built or tested.

@@ -227,6 +227,139 @@ begin
       end if;
    end;
 
+   -- Independent entities can select independent visual sprites.
+   -- Existing walls serve as test objects so no new prefab
+   -- or gameplay behavior is required.
+   declare
+      First_Wall  : Natural := 0;
+      Second_Wall : Natural := 0;
+   begin
+      for I in 1 .. Game_World.Entity_Count (World) loop
+         if Game_World.Get_Entity
+           (World, Game_World.Entity_Id (I)).Kind =
+             Prefab_Registry.Brick_Wall
+         then
+            if First_Wall = 0 then
+               First_Wall := I;
+            elsif Second_Wall = 0 then
+               Second_Wall := I;
+               exit;
+            end if;
+         end if;
+      end loop;
+
+      Check
+        (First_Wall /= 0 and then Second_Wall /= 0,
+         "Two independent world objects are available");
+
+      if First_Wall /= 0 and then Second_Wall /= 0 then
+         declare
+            First_Id : constant Game_World.Entity_Id :=
+              Game_World.Entity_Id (First_Wall);
+
+            Second_Id : constant Game_World.Entity_Id :=
+              Game_World.Entity_Id (Second_Wall);
+
+            Before_First : constant Game_Render_View.Render_Item :=
+              Game_Render_View.Get_Item
+                (World, Player, Positive (First_Wall + 1));
+
+            Before_Second : constant Game_Render_View.Render_Item :=
+              Game_Render_View.Get_Item
+                (World, Player, Positive (Second_Wall + 1));
+         begin
+            Game_World.Set_Entity_Sprite
+              (World, First_Id, "switch_on");
+
+            Game_World.Set_Entity_Sprite
+              (World, Second_Id, "switch_off");
+
+            declare
+               First_Item : constant Game_Render_View.Render_Item :=
+                 Game_Render_View.Get_Item
+                   (World, Player, Positive (First_Wall + 1));
+
+               Second_Item : constant Game_Render_View.Render_Item :=
+                 Game_Render_View.Get_Item
+                   (World, Player, Positive (Second_Wall + 1));
+            begin
+               Check
+                 (Game_Render_View.Sprite_Name (First_Item) =
+                    "switch_on"
+                  and then
+                  Game_Render_View.Sprite_Name (Second_Item) =
+                    "switch_off",
+                  "Independent entities use separate sprite states");
+
+               Check
+                 (First_Item.Source_Id = Before_First.Source_Id
+                  and then Second_Item.Source_Id =
+                    Before_Second.Source_Id
+                  and then First_Item.X = Before_First.X
+                  and then First_Item.Y = Before_First.Y
+                  and then Second_Item.X = Before_Second.X
+                  and then Second_Item.Y = Before_Second.Y,
+                  "Sprite changes preserve identities and positions");
+            end;
+
+            -- Clearing one override must not affect the other.
+            Game_World.Set_Entity_Sprite
+              (World, First_Id, "");
+
+            Check
+              (Game_Render_View.Sprite_Name
+                (Game_Render_View.Get_Item
+                  (World, Player, Positive (First_Wall + 1))) =
+                   "brick_wall"
+               and then
+               Game_Render_View.Sprite_Name
+                (Game_Render_View.Get_Item
+                  (World, Player, Positive (Second_Wall + 1))) =
+                   "switch_off",
+               "Clearing one override leaves other objects unchanged");
+
+            -- Invalid sprite keys must be rejected.
+            declare
+               Rejected : Boolean := False;
+            begin
+               begin
+                  Game_World.Set_Entity_Sprite
+                    (World, First_Id, "../invalid");
+               exception
+                  when Constraint_Error =>
+                     Rejected := True;
+               end;
+
+               Check
+                 (Rejected,
+                  "Invalid sprite override is rejected");
+
+               Check
+                 (Game_Render_View.Sprite_Name
+                   (Game_Render_View.Get_Item
+                     (World, Player, Positive (First_Wall + 1))) =
+                      "brick_wall",
+                  "Rejected override preserves previous sprite");
+            end;
+
+            -- Reset removes runtime sprite overrides.
+            Game_World.Reset (World);
+
+            Check
+              (Game_Render_View.Sprite_Name
+                (Game_Render_View.Get_Item
+                  (World, Player, Positive (First_Wall + 1))) =
+                   "brick_wall"
+               and then
+               Game_Render_View.Sprite_Name
+                (Game_Render_View.Get_Item
+                  (World, Player, Positive (Second_Wall + 1))) =
+                   "brick_wall",
+               "World reset restores original prefab sprites");
+         end;
+      end if;
+   end;
+
    -- Collected items disappear from the render view.
    declare
       Key_Id : constant Natural :=

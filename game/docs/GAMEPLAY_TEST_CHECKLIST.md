@@ -19,9 +19,12 @@ Build the game project:
 
     pal build game
 
-Run all additional gameplay executables:
+Run the game executables individually from the repository root:
 
     .\game\bin\test_player_logic.exe
+    .\game\bin\test_prefabs.exe
+    .\game\bin\test_level_data.exe
+    .\game\bin\frame_loop_test.exe
     .\game\bin\test_game_world.exe
     .\game\bin\test_game_interactions.exe
     .\game\bin\test_game_actions.exe
@@ -29,34 +32,66 @@ Run all additional gameplay executables:
     .\game\bin\test_game_commands.exe
     .\game\bin\test_game_simulation.exe
     .\game\bin\test_game_render_view.exe
+    .\game\bin\test_sprite_assets.exe
 
-Run the original project test command:
+Validate the generated PNG test fixtures:
+
+    py -3 -B .\tests\game\scripts\verify_sprite_pngs.py
+
+Regenerate only missing production asset files from the repository root:
+
+    .\game\bin\generate_default_sprites.exe
+
+The generator preserves existing production artwork during ordinary sequential use.
+The separate automated PNG fixtures live under tests/output/game/sprite_assets/.
+
+Run the complete first-party test command:
 
     pal test all
 
-The original pal test all command runs the existing
-baseline suite. Do not assume it automatically executes
-every newer gameplay test.
+pal test all builds and runs all 12 noninteractive PAL Ada tests, then the
+Python 3 PNG verifier, followed by the library and engine test crates. The
+sprite Ada test creates fixtures before Python reads them. Windows uses
+py -3 with a Python 3 fallback; macOS/Linux uses python3. Missing Python,
+missing executables, nonzero exits, or reported failures fail the command.
+No interactive demo or production asset generator is executed.
+
+Sources: tests/game/unit/, tests/game/scripts/, tests/library/src/, and
+tests/engine/src/. Game executables remain in game/bin/. The sprite sandbox
+is tests/output/game/sprite_assets/, containing nested game/assets/sprites/.
+Library and engine replay/scene fixtures use tests/output/library/ and
+tests/output/engine/. All tests/output/ contents are generated and ignored.
+
+The following results predate this reorganization. Rebuild and rerun the
+complete suite before claiming validation of the consolidated layout.
 
 ## Most recent validated results
 
-The development terminal output supplied during Steps
-43 through 45 confirmed the following:
+The latest supplied Windows build and test results
+confirmed the following:
 
-| Test | Latest observed outcome |
+| Verification | Latest observed outcome |
 | --- | --- |
-| Game project build | PASS |
-| Game commands | 18 checks passed |
-| Player physics | 18 checks passed |
-| Game actions | 45 checks passed |
-| Game interactions | 16 checks passed |
-| Game simulation | 29 checks passed |
-| Game render view | 24 checks passed |
-| Original pal test all suite | PASS |
+| Full game project build | PASS — no compilation errors |
+| Render-view regression | PASS — 31 checks |
+| Game-world regression | PASS — 34 checks |
+| Sprite asset Ada runtime test | PASS — 20 checks |
+| PNG decoder and pixel verification (Python) | PASS — 9 checks |
+| PNG format, border, label, and wrapped names | PASS |
+| Existing custom PNG preservation and shared reuse | PASS |
+| Permanent default sprites | PASS — 13 generated in game/assets/sprites/ |
+| Repeated production generator run | PASS — 13 existing, 0 overwritten, 0 failed |
+| `git diff --check` | PASS — no whitespace errors reported |
+| Graphical texture loading and PNG rendering | NOT YET INTEGRATED |
+| Raspberry Pi execution | NOT YET VERIFIED |
 
-These are historical observations from development logs.
-They should be rerun against the final repository state
-before integration or submission.
+Earlier development logs also recorded passing tests
+for game commands, actions, interactions, simulation,
+and player physics. The full suite must be rerun
+before the final source commit.
+
+Compilation does not establish that PNG files are
+correctly generated, decoded, or drawn.
 
 ## Final regression checklist
 
@@ -69,7 +104,7 @@ before integration or submission.
 - [ ] Game command tests pass.
 - [ ] Game simulation tests pass.
 - [ ] Game render-view tests pass.
-- [ ] Original pal test all suite passes.
+- [ ] Complete first-party pal test all suite passes.
 - [ ] Results are retained for team review.
 - [ ] No unexpected changes to teammate-owned files.
 - [ ] Relevant changes are reviewed before merging.
@@ -95,7 +130,48 @@ before integration or submission.
 - [ ] Moving entities appear at their current positions
       in the rendering view.
 
+## Sprite asset validation — verified / outstanding
+
+- [x] Valid sprite keys resolve to correct file paths.
+- [x] Invalid or empty keys are rejected safely.
+- [x] Missing PNGs are created successfully.
+- [x] Generated PNGs have 128x128 dimensions.
+- [x] Generated PNGs have an opaque magenta background.
+- [x] Generated PNGs have the required black border.
+- [x] Generated PNGs show centered missing-sprite text.
+- [x] Long valid sprite names generate additional label rows (verified).
+- [ ] Long sprite-name legibility manually approved at intended display size.
+- [x] Existing PNGs are not overwritten.
+- [x] Repeated requests reuse the same file.
+- [x] Different entities sharing one sprite reuse one asset.
+- [x] Different entity sprite states resolve independently.
+- [x] Non-drawable objects do not request assets.
+- [x] PNG files can be opened in an ordinary image editor.
+- [x] Generated PNGs decode using the independent verification script.
+- [ ] PNG decoding and texture rendering are verified
+      in the graphical backend.
+
+## Permanent asset generation — verified
+
+- [x] All 11 nonempty registered prefab default sprite PNGs were generated.
+- [x] Two additional visual-state PNGs, switch_on and switch_off, were generated.
+- [x] Generated files are under game/assets/sprites/, not game/obj/.
+- [x] A repeated generation run preserved all 13 files.
+- [ ] The final Git commit includes all 13 production PNGs and the generator.
+
 ## Integration validation still required
+
+- [ ] The graphical frontend loads the actual level
+      rather than its own hardcoded rectangles.
+- [ ] The graphical frontend uses Game_Simulation.Tick
+      as its authoritative gameplay update.
+- [ ] Graphical movement and collision follow the same
+      world-state rules as the gameplay implementation.
+- [ ] No duplicate collision or movement logic exists
+      in the renderer.
+- [ ] Updating gameplay logic changes graphical behavior
+      without corresponding gameplay rewrites in
+      Chase's rendering layer.
 
 - [ ] Chase's renderer reads Game_Render_View correctly.
 - [ ] Grid coordinates map correctly to screen positions.

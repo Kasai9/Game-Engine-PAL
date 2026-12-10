@@ -30,3 +30,6 @@ b__*.adb
 b__*.ads
 .ada_*.json
 .link_*.json
+
+# Generated first-party test fixtures
+/tests/output/

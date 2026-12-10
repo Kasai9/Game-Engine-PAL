@@ -1,3 +1,4 @@
+with Ada.Strings.Unbounded;
 with Game_World;
 with Player_Logic;
 with Prefab_Registry;
@@ -15,6 +16,11 @@ package Game_Render_View is
       Drawable  : Boolean := False;
       Is_Player : Boolean := False;
       Source_Id : Natural := 0;
+      -- Current entity-specific visual sprite, if overridden.
+      -- Length zero means use the prefab's default sprite.
+      Sprite_Override : String (1 .. 32) :=
+        (others => ' ');
+      Sprite_Override_Length : Natural range 0 .. 32 := 0;
    end record;
 
    -- The player occupies slot 1. World entities follow in their
@@ -30,9 +36,20 @@ package Game_Render_View is
       Player : Player_Logic.Player_State;
       Index  : Positive) return Render_Item;
 
-   -- Retrieves the prefab sprite name for a render item.
-   -- The renderer decides how that name maps to an image asset.
+   -- Returns the entity's individual sprite override when set.
+   -- Otherwise returns the default prefab sprite name.
+   -- Performs no filesystem operations.
    function Sprite_Name
      (Item : Render_Item) return String;
+
+   -- Resolve a drawable object's sprite to a PNG asset.
+   -- Generates a missing placeholder through the asset manager.
+   -- Non-drawable items produce an empty path and False flags.
+   -- Does not modify gameplay state.
+   procedure Resolve_Sprite_Asset
+     (Item    : Render_Item;
+      Path    : out Ada.Strings.Unbounded.Unbounded_String;
+      Ready   : out Boolean;
+      Created : out Boolean);
 
 end Game_Render_View;

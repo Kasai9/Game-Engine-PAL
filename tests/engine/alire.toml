@@ -13,7 +13,7 @@ project-files = ["tests.gpr"]
 yarlib_engine = "*"
 
 [[pins]]
-yarlib_engine = { path = ".." }
+yarlib_engine = { path = "../../engine" }
 bedrock = { path = "../../vendor/bedrock" }
 
 [gpr-set-externals]

@@ -1,3 +1,5 @@
+with Sprite_Asset_Manager;
+
 package body Game_Render_View is
 
    use type Prefab_Registry.Object_Type;
@@ -50,6 +52,10 @@ package body Game_Render_View is
          Result.Y := Entity.Y;
          Result.Source_Id := Index - 1;
          Result.Is_Player := False;
+         Result.Sprite_Override :=
+           Entity.Sprite_Override;
+         Result.Sprite_Override_Length :=
+           Entity.Sprite_Override_Length;
 
          Result.Drawable :=
            Entity.Active
@@ -67,7 +73,36 @@ package body Game_Render_View is
       Prefab : constant Prefab_Registry.Prefab_Definition :=
         Prefab_Registry.Get_Prefab (Item.Kind);
    begin
+      -- Each entity may select its own visual state.
+      if Item.Sprite_Override_Length > 0 then
+         return Item.Sprite_Override
+           (1 .. Item.Sprite_Override_Length);
+      end if;
+
       return Prefab_Registry.Get_Sprite_Name (Prefab);
    end Sprite_Name;
+
+   procedure Resolve_Sprite_Asset
+     (Item    : Render_Item;
+      Path    : out Ada.Strings.Unbounded.Unbounded_String;
+      Ready   : out Boolean;
+      Created : out Boolean)
+   is
+   begin
+      Path := Ada.Strings.Unbounded.Null_Unbounded_String;
+      Ready := False;
+      Created := False;
+
+      -- Hidden or inactive objects do not request assets.
+      if not Item.Drawable then
+         return;
+      end if;
+
+      Sprite_Asset_Manager.Resolve
+        (Sprite_Key => Sprite_Name (Item),
+         Path       => Path,
+         Ready      => Ready,
+         Created    => Created);
+   end Resolve_Sprite_Asset;
 
 end Game_Render_View;

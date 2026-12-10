@@ -1,4 +1,4 @@
-# Game Engine PAL — Gameplay Integration Handoff
+# Game Engine PAL — Gameplay Integration Reference
 
 Project: Game Engine PAL
 Team: M13
@@ -103,6 +103,9 @@ Relevant functions:
 
     Game_Render_View.Sprite_Name (Item)
 
+    Game_Render_View.Resolve_Sprite_Asset
+      (Item, Path, Ready, Created)
+
 Item_Count returns the number of available slots:
 one player slot plus the stored world entities.
 
@@ -116,6 +119,8 @@ Render_Item fields:
     Drawable
     Is_Player
     Source_Id
+    Sprite_Override
+    Sprite_Override_Length
 
 Rendering procedure:
 
@@ -143,11 +148,104 @@ Important behavior:
 - The adapter does not perform rendering.
 - The adapter does not mutate the world.
 
-Sprite_Name returns prefab-defined names such as
-player, brick_wall, wooden_crate, and key.
+Sprite_Name returns an entity's current sprite override
+when set; otherwise, it returns the prefab's default
+name, such as player, brick_wall, wooden_crate, or key.
 
-The rendering backend remains responsible for locating
-and loading the corresponding actual image assets.
+Resolve_Sprite_Asset uses Sprite_Asset_Manager to find
+the corresponding PNG or generate a missing placeholder.
+It may write a new PNG but never changes gameplay state.
+
+The renderer remains responsible for decoding PNG files,
+caching textures, choosing display dimensions, and drawing
+the resulting objects.
+
+## Sprite asset interfaces
+
+Sprite_Assets:
+game/src/prefabs/sprite_assets.ads
+
+Sprite_Placeholder:
+game/src/prefabs/sprite_placeholder.ads
+
+Sprite_Asset_Manager:
+game/src/prefabs/sprite_asset_manager.ads
+
+The expected path is:
+
+    game/assets/sprites/<sprite_key>.png
+
+Source images use a 128x128 PNG placeholder resolution.
+This is independent of the grid-cell size displayed on
+screen. Sprite artwork can use transparency.
+
+Existing PNGs are preserved during normal sequential
+asset resolution. A missing PNG can be generated as
+a magenta image with a black border and identifying text.
+
+The generator and manager compile and have passed runtime tests.
+Actual PNG creation, RGBA decoding, image integrity, missing-sprite
+text, and custom-artwork preservation were verified on Windows.
+Chase's renderer has not yet loaded or drawn these PNGs.
+
+Different object instances can share the same PNG.
+The current world API supports per-entity visual overrides:
+
+    Game_World.Set_Entity_Sprite
+      (World, Id, Sprite_Key);
+
+The setter does not implement gameplay transitions.
+Future switches, triggers, doors, and animation states
+must be driven by gameplay state, not renderer logic.
+
+The 13 permanent placeholder PNGs are available in the actual
+`game/assets/sprites/` folder: brick_wall, ground, player, key,
+start_door, exit_door, enemy, water, wooden_crate, spikes, goal,
+switch_on, and switch_off (each with a `.png` extension).
+`Empty` has no sprite. The switch names are visual states,
+not registered switch gameplay objects.
+
+`game/tools/generate_default_sprites.adb` contains the reusable
+asset generator. Build it through `game/game.gpr` and run
+`game/bin/generate_default_sprites.exe` from the repository root.
+It enumerates default prefab sprite keys and preserves existing
+artwork on repeated runs. The verified output was 13 created on
+the first run, followed by 13 existing and zero overwritten.
+
+The temporary Milestone 6 fixture directory under
+`tests/output/game/sprite_assets/` is only for automated tests and must
+not be used by the graphical application.
+
+PNG file decoding and texture registration are still
+required from the rendering backend.
+
+## Existing graphical demo limitation
+
+The current game/demos/window_demo.adb is an isolated
+graphical prototype. It draws hardcoded rectangles and
+calls the original Player_Logic.Move overload without
+loaded-world collision handling.
+
+It does not load menu.txt or run Game_Simulation.Tick.
+
+The terminal menu loads menu.txt and uses level-aware
+movement, but it is not the complete simulation frontend.
+
+Chase must connect the graphical frontend to the actual
+Level_Data, Game_World, Game_Simulation, and
+Game_Render_View interfaces.
+
+Do not independently recreate gameplay collision,
+interaction, physics, object positioning, or level data
+in the graphical renderer.
+
+A change in the authoritative gameplay simulation must
+be reflected in the graphical game without duplicating
+that change in rendering code.
+
+For the current implementation objectives, see:
+
+game/docs/CHASE_OBJECTIVES.md
 
 ## Initialization sequence
 
@@ -181,6 +279,14 @@ integrated into the existing window demo.
 - Connect the fixed-step update process to
   Game_Simulation.Tick.
 - Use Game_Render_View for drawable item data.
+- Use Resolve_Sprite_Asset for PNG paths and missing sprites.
+- Load production images from game/assets/sprites; never use
+  tests/output/game/sprite_assets as a runtime asset path.
+- Implement PNG decoding and reusable texture caching.
+- Draw objects using the current entity sprite selection,
+  without object-specific rendering branches.
+- Replace the hardcoded graphical prototype with a
+  frontend that uses the actual gameplay simulation.
 - Map sprite names to existing render assets.
 - Choose tile dimensions and screen coordinate mapping.
 - Verify that objects are not rendered twice.

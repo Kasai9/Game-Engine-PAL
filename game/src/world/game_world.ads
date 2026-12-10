@@ -19,6 +19,12 @@ package Game_World is
       Y       : Positive := 1;
       Active  : Boolean := True;
       Visible : Boolean := True;
+      -- Optional visual override for this specific entity.
+      -- Length zero means use the default prefab sprite.
+      -- Multiple entities may reference the same sprite key.
+      Sprite_Override : String (1 .. 32) :=
+        (others => ' ');
+      Sprite_Override_Length : Natural range 0 .. 32 := 0;
    end record;
 
    -- Holds the map and all objects created from it.
@@ -59,6 +65,16 @@ package Game_World is
      (World   : in out World_State;
       Id      : Entity_Id;
       Visible : Boolean);
+
+   -- Sets this entity's current visual sprite.
+   -- An empty key restores the prefab's default sprite.
+   -- Nonempty keys must satisfy Sprite_Assets validation.
+   -- Invalid keys or entity IDs raise Constraint_Error.
+   -- Does not create files or change gameplay properties.
+   procedure Set_Entity_Sprite
+     (World      : in out World_State;
+      Id         : Entity_Id;
+      Sprite_Key : String);
 
    -- Checks whether a position is blocked by an active solid object.
    -- Positions outside the level are always blocked.

@@ -94,15 +94,78 @@ does not create or manage a real-time operating-system loop.
 ### Game_Render_View
 Location: game/src/loop/
 
-Provides a read-only view of the current player and world
-state for a rendering backend.
+Provides the current player and world entity information
+needed by a graphical frontend.
 
 Exposes:
 - Item_Count
 - Get_Item
 - Sprite_Name
+- Resolve_Sprite_Asset
 
-It does not perform graphical drawing.
+The first three are gameplay read-only queries.
+
+Resolve_Sprite_Asset retrieves the expected PNG path
+through Sprite_Asset_Manager. It may generate a missing
+placeholder, but does not mutate gameplay state.
+
+Each render item preserves individual entity identity,
+coordinates, visibility, and optional sprite override.
+
+The actual renderer performs PNG decoding, texture
+registration, drawing, scaling, and camera positioning.
+
+### Sprite_Assets
+Location: game/src/prefabs/
+
+Validates universal sprite identifiers and maps them
+to game/assets/sprites/<sprite_key>.png.
+
+### Sprite_Placeholder
+Location: game/src/prefabs/
+
+Generates 128x128 magenta missing-sprite PNGs with a
+black border and identifying text.
+
+### Sprite_Asset_Manager
+Location: game/src/prefabs/
+
+Resolves sprite paths, preserves existing files during
+ordinary sequential use, and invokes placeholder
+generation for missing sprite assets.
+
+### Independent entity sprite selection
+Location: game/src/world/
+
+Game_World.Set_Entity_Sprite updates the visual sprite
+selected by an individual runtime entity.
+
+Entities retain independent identities and gameplay
+properties while sharing reusable PNG assets.
+
+An empty sprite key clears an override. World reset
+restores the initial sprite selection.
+
+Visual state selection is implemented, but new switch
+and trigger gameplay has not yet been added.
+
+### Permanent sprite library and generator
+Location: game/assets/sprites/
+
+Contains 13 permanent 128x128 placeholder PNGs: one for every
+nonempty registered prefab (11), plus the optional visual keys
+switch_on and switch_off. Empty has no image.
+
+Generation source: game/tools/generate_default_sprites.adb
+Executable: game/bin/generate_default_sprites.exe
+
+Run the executable from the repository root. The generator reads
+default keys from Prefab_Registry and creates missing PNGs without
+overwriting existing artwork. Its two verified runs reported 13
+created and then 13 reused with zero failures.
+
+Automated test fixtures under tests/output/game/sprite_assets/
+are separate and are not used by the game renderer.
 
 ## Input and simulation behavior
 
@@ -142,6 +205,19 @@ to screen coordinates, tile dimensions, and camera offsets.
 
 ## Current limitations
 
+- The existing window demo uses hardcoded rectangles
+  and prototype movement rather than the loaded game
+  world and Game_Simulation.
+- The terminal menu loads menu.txt but does not yet
+  exercise the full Game_Simulation update path.
+- The production graphical frontend must share the
+  authoritative gameplay simulation rather than
+  reproducing movement and collision in renderer code.
+- Missing-PNG creation, file integrity, placeholder appearance,
+  and artwork preservation have passed runtime validation.
+- PNG decoding, texture caching, and graphical PNG
+  display are not yet integrated.
+
 - The rendering adapter is not connected to Chase's actual
   drawing routines.
 - The gameplay input structure is not connected to physical
@@ -162,7 +238,12 @@ From the repository root:
 
     pal build game
 
-Run the gameplay tests from game/bin after building.
+Run pal test all from the repository root for all 12 PAL tests, the Python 3
+PNG verifier, and the library/engine suites. Sources are under tests/game/,
+tests/library/, and tests/engine/; game executables remain in game/bin/.
+The test command never launches demos or generates permanent artwork.
+This consolidated layout has not yet been rebuilt or tested; previously
+recorded pass results refer to the earlier layout.
 
 See:
 game/docs/GAMEPLAY_TEST_CHECKLIST.md
@@ -172,10 +253,31 @@ game/docs/GAMEPLAY_INTEGRATION_HANDOFF.md
 
 ## Implementation status
 
-Gameplay subsystem Steps 37 through 45 were implemented
-and tested during development.
+The gameplay subsystem provides implemented world,
+collision, movement, physics, interaction, input,
+simulation, and rendering-view packages.
 
-Step 46 documents validation and handoff.
+The sprite asset packages and independent sprite selection
+have compiled and passed relevant checks on Windows.
 
-Completion of this subsystem does not establish that the
-entire capstone game engine is finished.
+The game build succeeded; render-view regression passed 31
+checks and game-world regression passed 34 checks. The sprite
+asset runtime test passed 20 checks, and independent PNG file
+and pixel validation passed 9 checks. All 13 permanent default
+sprite PNGs were generated and preserved on a repeat run.
+
+The production graphical frontend, including PNG texture
+decoding and drawing, and Raspberry Pi integration remain
+incomplete.
+
+The gameplay subsystem is not, by itself, a complete
+playable graphical game.
+
+For detailed interfaces, see:
+docs/API.md
+
+For rendering integration requirements, see:
+game/docs/GAMEPLAY_INTEGRATION_HANDOFF.md
+
+For Chase's immediate implementation objectives, see:
+game/docs/CHASE_OBJECTIVES.md

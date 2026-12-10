@@ -46,8 +46,8 @@ Both launchers run `alr build` at the root, `alr build` in `showcase`, then star
 2. Confirm `alr --version` and the proper SDL3 installation.
 3. Run the appropriate launcher; confirm `alr build` succeeds in root and showcase.
 4. Confirm the gray seed window opens and closes cleanly. The milestone-1 batcher may still drop quads as before; that is expected in this seed.
-5. Run the root tests: `cd tests`, `alr build`, run `bin/tests` (Windows `bin\tests.exe`), and check for expected seed results.
-6. Run engine tests in `engine/tests` as appropriate and compare with your previously working version.
+5. From the repository root, run `.\scripts\pal.ps1 test all` on Windows or `bash scripts/pal.sh test all` on macOS/Linux. This runs all 12 game tests, the Python 3 PNG verifier, and the library/engine suites.
+6. The library and engine test crates now live in `tests/library` and `tests/engine`. Their generated replay/scene fixtures are isolated by the PAL runner under `tests/output/library` and `tests/output/engine`. Compare results with the previous working version; the moved layout has not yet been validated.
 7. Capture and report logs from each OS and compare expected demo behavior. Only then merge to `main`.
 
 **Known limitations:** I was able to compare the ZIP contents and run structural checks, but could not run Ada/Alire or exercise Windows/macOS graphics in the analysis environment. This candidate is *not* certified to work on all three PCs until it passes the above tests. Mac hardware/toolchain details remain unconfirmed.
@@ -74,9 +74,11 @@ This copy combines Andres's portable copy with Chase's Windows fixes.
 
 - `yarlib.gpr`: `YARLIB_HOST_OS` (`windows`, `macos`, `linux`) selects the OpenGL link flag. When it is not set, Windows is detected from the `OS` environment variable (so a plain `alr build` works on Windows) and everything else defaults to Linux. macOS needs `scripts/arena-macos.sh`, which sets it.
 - `showcase/showcase.gpr`: on Windows it adds `-L` for Alire's MSYS2 library folder. `scripts/arena.ps1` passes the folder it found (`ucrt64` or `mingw64`) in `YARLIB_MSYS_LIB`. Without the script it falls back to `mingw64`. Other systems add no path.
-- `vendor/bedrock`: bedrock is vendored and pinned by path in `alire.toml`, `showcase/alire.toml`, `engine/alire.toml`, `engine/showcase/alire.toml` and `engine/tests/alire.toml`.
+- `vendor/bedrock`: bedrock is vendored and pinned by path in `alire.toml`, `showcase/alire.toml`, `engine/alire.toml`, `engine/showcase/alire.toml` and `tests/engine/alire.toml`.
 - `engine/alire.toml` has no `portal` dependency. portal's manifest pins bedrock to GitHub, which conflicts with the vendored copy. Nothing in the project uses portal yet. Vendor portal the same way, or wait for a release, before adding it.
 - `engine/showcase/alire.toml` keeps Chase's `gnatprove` dependency.
 - `scripts/arena.ps1` no longer requires `libopengl32.a` in the MSYS2 folder, because the GNAT toolchain provides it.
+
+Historical validation before test consolidation (the old paths below are retained as historical evidence; the new layout has not been rerun):
 
 Tested on Windows 11 with Alire 2.1.1, GNAT 16.1.0 and `mingw64` SDL3 3.4.16: root, `tests`, `showcase`, `engine`, `engine/showcase`, `engine/tests` build, and both test suites pass. Not tested: `ucrt64`, macOS, Linux.

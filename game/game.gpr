@@ -8,9 +8,9 @@ project Game is
       "src/levels",
       "src/loop",
       "src/world",
-      "tests",
-      "tests/unit",
-      "tests/demos");
+      "../tests/game/unit",
+      "demos",
+      "tools");
 
    for Object_Dir use "obj";
    for Exec_Dir use "bin";
@@ -30,7 +30,9 @@ project Game is
       "test_player_physics.adb",
       "test_game_commands.adb",
       "test_game_simulation.adb",
-      "test_game_render_view.adb");
+      "test_game_render_view.adb",
+      "test_sprite_assets.adb",
+      "generate_default_sprites.adb");
 
    package Compiler is
       for Default_Switches ("Ada") use
