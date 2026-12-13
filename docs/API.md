@@ -1,6 +1,6 @@
 # Game Engine PAL — API Quick Reference
 
-**Implemented public Ada interfaces only.** Signatures are abbreviated for fast lookup; consult the listed `.ads` specifications for complete types, parameter modes, overloads, and exception rules. This page does **not** claim that all code is integrated into a graphical game or validated on Raspberry Pi.
+**Implemented public Ada interfaces only.** Signatures are abbreviated for fast lookup; consult the listed `.ads` specifications for complete types, parameter modes, overloads, and exception rules. The gameplay code is integrated into a graphical game and validated on Windows; this page does **not** claim validation on Raspberry Pi or macOS.
 
 [Documentation map](README.md) · [Integration design](integration/ARCHITECTURE.md) · [Planned APIs (not implemented)](integration/PROPOSED_GAME_API.md)
 
@@ -106,10 +106,37 @@
 
 [Renderer and scheduling details](api/RENDERING.md)
 
+## PNG decoding — `src/yarlib-png.ads`
+
+| Call | Purpose |
+|---|---|
+| `Yarlib.PNG.Load(File, Img, Ok)` | Decode a PNG file into a new bitmap (all colour types and bit depths, interlaced or not). |
+| `Yarlib.PNG.Save(Img, File, Ok)` | Write a bitmap to a PNG file. |
+
+[Decoder details](api/RENDERING.md)
+
+## Graphical frontend — `game/src/graphics/` and `game/demos/window_demo.adb`
+
+| Call | Purpose |
+|---|---|
+| `Sprite_Images.Fit(Source, Tile)` | Fit decoded artwork to the tile size. |
+| `Sprite_Images.Load_Fitted(Path, Tile, Img, Ok)` | Decode a PNG and fit it to the tile size. |
+| `Sprite_Textures.Configure(Tile)` | Set the tile size used for new sprites. |
+| `Sprite_Textures.Get(Item, Texture, Found)` | The texture for a render item's sprite, loaded once. |
+| `Screen_Layout.Choose_Tile(Columns, Rows, Window_Width, Window_Height)` | Tile size at which a level fits the window. |
+| `Screen_Layout.Axis_Offset(Level_Pixels, Window_Pixels, Focus_Pixels)` | Camera offset along one axis. |
+| `Screen_Layout.Cell_To_Pixel(Cell, Tile, Offset)` / `Lerp(From, To, Blend)` | Grid-to-screen position and gliding between ticks. |
+| `Game_Controls.Poll` / `Fill(Input)` / `Quit_Requested` | Keyboard to `Input_State` without losing taps. |
+| `Game_Renderer.Initialize(World, Player, Window_Width, Window_Height)` | Choose tile size and camera for a level. |
+| `Game_Renderer.Snapshot(World, Player)` | Record the state after a gameplay tick. |
+| `Game_Renderer.Draw(Blend, Collected)` | Draw one frame between `Begin_Drawing` and `End_Drawing`. |
+| `Game_Paths.Enter_Project_Root(Found)` | Make the repository root the current folder. |
+
+[How the frontend works, controls, and running it](api/RENDERING.md)
 ## Existing YARLib rendering surface
 
 Existing functions include `Yarlib.Core.Init_Window`, `Close_Window`, `Window_Should_Close`, `Begin_Drawing`, `End_Drawing`, `Clear_Background`, `Is_Key_Down`, `Is_Key_Pressed`, `Is_Key_Released`, `Begin_Mode_2D`, `End_Mode_2D`; `Yarlib.Shapes.Draw_Rectangle`; `Yarlib.Textures.Load_Texture` and `Draw_Texture_Pro`; and `Yarlib.Engine.Systems.Register_Texture`. See the [renderer reference](api/RENDERING.md) for the documented signatures and the distinction between bitmap loading and PNG-file loading.
 
 ---
 
-**Not implemented:** the proposed `Game_API` facade and Chase's requested sprite drawing/loading adapters. They are deliberately kept out of this quick-reference list. Read [proposed facade](integration/PROPOSED_GAME_API.md) and [renderer requests](integration/RENDERER_REQUESTS.md) separately.
+**Not implemented:** the proposed `Game_API` facade and on-screen text drawing (request R-005). They are deliberately kept out of this quick-reference list. Read [proposed facade](integration/PROPOSED_GAME_API.md) and [renderer requests](integration/RENDERER_REQUESTS.md) separately.

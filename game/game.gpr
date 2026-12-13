@@ -8,6 +8,7 @@ project Game is
       "src/levels",
       "src/loop",
       "src/world",
+      "src/graphics",
       "../tests/game/unit",
       "demos",
       "tools");
@@ -32,6 +33,8 @@ project Game is
       "test_game_simulation.adb",
       "test_game_render_view.adb",
       "test_sprite_assets.adb",
+      "test_screen_layout.adb",
+      "test_sprite_images.adb",
       "generate_default_sprites.adb");
 
    package Compiler is

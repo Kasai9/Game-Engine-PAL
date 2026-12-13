@@ -186,7 +186,7 @@ a magenta image with a black border and identifying text.
 The generator and manager compile and have passed runtime tests.
 Actual PNG creation, RGBA decoding, image integrity, missing-sprite
 text, and custom-artwork preservation were verified on Windows.
-Chase's renderer has not yet loaded or drawn these PNGs.
+The graphical frontend now decodes and draws these PNGs (verified December 13, 2026).
 
 Different object instances can share the same PNG.
 The current world API supports per-entity visual overrides:
@@ -216,37 +216,26 @@ The temporary Milestone 6 fixture directory under
 `tests/output/game/sprite_assets/` is only for automated tests and must
 not be used by the graphical application.
 
-PNG file decoding and texture registration are still
-required from the rendering backend.
+PNG file decoding and texture registration are implemented by
+`Yarlib.PNG.Load`, `Sprite_Images`, and `Sprite_Textures`.
 
-## Existing graphical demo limitation
+## Graphical demo
 
-The current game/demos/window_demo.adb is an isolated
-graphical prototype. It draws hardcoded rectangles and
-calls the original Player_Logic.Move overload without
-loaded-world collision handling.
+`game/demos/window_demo.adb` is the integrated graphical frontend. It
+loads the level with `Level_Data`, builds the world with `Game_World`,
+runs `Game_Simulation.Tick`, and draws `Game_Render_View` with the PNG
+sprites. It contains no collision, interaction, physics, positioning, or
+level data of its own: a change in the authoritative gameplay simulation
+is reflected in the graphical game with no change to the frontend.
 
-It does not load menu.txt or run Game_Simulation.Tick.
+The earlier prototype, which drew hardcoded rectangles and called the
+original `Player_Logic.Move` overload, no longer exists. The terminal menu
+(`menu_demo`) still loads `menu.txt` with level-aware movement and is not a
+simulation frontend.
 
-The terminal menu loads menu.txt and uses level-aware
-movement, but it is not the complete simulation frontend.
-
-Chase must connect the graphical frontend to the actual
-Level_Data, Game_World, Game_Simulation, and
-Game_Render_View interfaces.
-
-Do not independently recreate gameplay collision,
-interaction, physics, object positioning, or level data
-in the graphical renderer.
-
-A change in the authoritative gameplay simulation must
-be reflected in the graphical game without duplicating
-that change in rendering code.
-
-For the current implementation objectives, see:
-
-game/docs/CHASE_OBJECTIVES.md
-
+How it works, its controls, and how to run it:
+[docs/api/RENDERING.md](../../docs/api/RENDERING.md). The graphical
+requirements and their status: [CHASE_OBJECTIVES.md](CHASE_OBJECTIVES.md).
 ## Initialization sequence
 
 The integration should perform these operations in order:
@@ -268,10 +257,14 @@ The loop should:
 6. Draw using the rendering backend.
 7. Present the completed frame.
 
-This sequence is a design handoff. It has not been
-integrated into the existing window demo.
+This sequence is implemented in `game/demos/window_demo.adb`.
 
 ## Chase — Rendering responsibilities
+
+**Status (December 13, 2026):** implemented in `game/demos/window_demo.adb`
+and `game/src/graphics/`, and checked with scripted scenarios, screenshots,
+and a real-time run. See [CHASE_OBJECTIVES.md](CHASE_OBJECTIVES.md) for the
+answers and the evidence.
 
 - Review the existing renderer and frame-loop APIs.
 - Connect actual input events to Game_Commands.Input_State,

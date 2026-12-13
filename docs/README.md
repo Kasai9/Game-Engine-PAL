@@ -13,7 +13,9 @@
 | Prefab definitions, entity state, and collision queries | [api/PREFABS_AND_WORLD.md](api/PREFABS_AND_WORLD.md) |
 | Input commands, physics, actions, and simulation ticks | [api/GAMEPLAY_AND_INPUT.md](api/GAMEPLAY_AND_INPUT.md) |
 | PNG sprite keys, placeholder creation, and artwork rules | [api/SPRITE_ASSETS.md](api/SPRITE_ASSETS.md) |
+| **Running the graphical demo**, its controls, and how the frontend works | [api/RENDERING.md](api/RENDERING.md) |
 | Game render snapshots and YARLib's existing draw calls | [api/RENDERING.md](api/RENDERING.md) |
+| How to replace the placeholder artwork | [api/SPRITE_ASSETS.md](api/SPRITE_ASSETS.md) |
 | Component ownership, update flow, and state ownership | [integration/ARCHITECTURE.md](integration/ARCHITECTURE.md) |
 | **Not yet implemented:** proposed gameplay facade | [integration/PROPOSED_GAME_API.md](integration/PROPOSED_GAME_API.md) |
 | **Not yet implemented:** requested renderer adapters | [integration/RENDERER_REQUESTS.md](integration/RENDERER_REQUESTS.md) |

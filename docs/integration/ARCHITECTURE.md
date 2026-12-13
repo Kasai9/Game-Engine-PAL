@@ -206,12 +206,12 @@ Close rendering platform
 
 This is an architectural sequence, not current executable Ada code.
 
-**Timing note:** The precise relationship between `Poll`, `End_Drawing`, input snapshots, and fixed-tick updates must be verified against YARLib's event timing. The final implementation must define when input becomes visible to the simulation.
+**Timing, as implemented:** YARLib applies keyboard events at `End_Drawing`, so a key pressed during one frame is visible to `Is_Key_Down` and `Is_Key_Pressed` in the next frame. `Game_Controls.Poll` reads those functions once per frame and remembers every press. Every fifth loop step is a gameplay tick; `Game_Controls.Fill` then copies the remembered state into `Input_State` and forgets the one-time events (taps and the jump request). A key tapped between two ticks therefore still moves the player once, and a jump request reaches `Game_Simulation.Tick` exactly once. Input is at most one frame plus one tick (about 100 milliseconds) old when the simulation sees it.
 
-### Current implementation requirement
+### Implemented sequence
 
-The graphical frontend must replace hardcoded prototype
-movement with the actual gameplay update path:
+The graphical frontend (`game/demos/window_demo.adb`) uses the actual
+gameplay update path, not prototype movement:
 
 1. Load the requested level using `Level_Data.Load`.
 2. Initialize `Game_World`.
@@ -283,7 +283,7 @@ game/
       switch_off.png
 ```
 
-`Sprite_Assets` defines this directory and its naming convention. All 13 listed files have been created as valid 128x128 placeholder PNGs in the real game assets directory. The PNG generation tests passed; graphical texture loading and drawing are not yet integrated.
+`Sprite_Assets` defines this directory and its naming convention. All 13 listed files have been created as valid 128x128 placeholder PNGs in the real game assets directory. The PNG generation tests passed, and the graphical frontend loads and draws them (December 13, 2026).
 
 ---
 

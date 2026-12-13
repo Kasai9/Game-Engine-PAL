@@ -33,6 +33,12 @@ Run the game executables individually from the repository root:
     .\game\bin\test_game_simulation.exe
     .\game\bin\test_game_render_view.exe
     .\game\bin\test_sprite_assets.exe
+    .\game\bin\test_screen_layout.exe
+    .\game\bin\test_sprite_images.exe
+
+Check the graphical demo end to end (opens a window for each scenario):
+
+    .\tests\game\scripts\check_window_demo.ps1
 
 Validate the generated PNG test fixtures:
 
@@ -49,7 +55,7 @@ Run the complete first-party test command:
 
     pal test all
 
-pal test all builds and runs all 12 noninteractive PAL Ada tests, then the
+pal test all builds and runs all 14 noninteractive PAL Ada tests, then the
 Python 3 PNG verifier, followed by the library and engine test crates. The
 sprite Ada test creates fixtures before Python reads them. Windows uses
 py -3 with a Python 3 fallback; macOS/Linux uses python3. Missing Python,
@@ -82,7 +88,7 @@ confirmed the following:
 | Permanent default sprites | PASS — 13 generated in game/assets/sprites/ |
 | Repeated production generator run | PASS — 13 existing, 0 overwritten, 0 failed |
 | `git diff --check` | PASS — no whitespace errors reported |
-| Graphical texture loading and PNG rendering | NOT YET INTEGRATED |
+| Graphical texture loading and PNG rendering | PASS — see the December 13 result in docs/TESTING.md |
 | Raspberry Pi execution | NOT YET VERIFIED |
 
 Earlier development logs also recorded passing tests
@@ -148,7 +154,7 @@ correctly generated, decoded, or drawn.
 - [x] Non-drawable objects do not request assets.
 - [x] PNG files can be opened in an ordinary image editor.
 - [x] Generated PNGs decode using the independent verification script.
-- [ ] PNG decoding and texture rendering are verified
+- [x] PNG decoding and texture rendering are verified
       in the graphical backend.
 
 ## Permanent asset generation — verified
@@ -159,38 +165,38 @@ correctly generated, decoded, or drawn.
 - [x] A repeated generation run preserved all 13 files.
 - [ ] The final Git commit includes all 13 production PNGs and the generator.
 
-## Integration validation still required
+## Integration validation (December 13, 2026)
 
-- [ ] The graphical frontend loads the actual level
+- [x] The graphical frontend loads the actual level
       rather than its own hardcoded rectangles.
-- [ ] The graphical frontend uses Game_Simulation.Tick
+- [x] The graphical frontend uses Game_Simulation.Tick
       as its authoritative gameplay update.
-- [ ] Graphical movement and collision follow the same
+- [x] Graphical movement and collision follow the same
       world-state rules as the gameplay implementation.
-- [ ] No duplicate collision or movement logic exists
+- [x] No duplicate collision or movement logic exists
       in the renderer.
-- [ ] Updating gameplay logic changes graphical behavior
+- [x] Updating gameplay logic changes graphical behavior
       without corresponding gameplay rewrites in
       Chase's rendering layer.
 
-- [ ] Chase's renderer reads Game_Render_View correctly.
-- [ ] Grid coordinates map correctly to screen positions.
-- [ ] Sprite names resolve to actual graphics assets.
-- [ ] The graphical frame loop calls Game_Simulation.Tick
+- [x] Chase's renderer reads Game_Render_View correctly.
+- [x] Grid coordinates map correctly to screen positions.
+- [x] Sprite names resolve to actual graphics assets.
+- [x] The graphical frame loop calls Game_Simulation.Tick
       at the intended fixed simulation frequency.
-- [ ] Input press and release events update Input_State.
-- [ ] Jump events are generated once per intended press.
-- [ ] Movement behaves correctly under real-time input.
-- [ ] Player motion is visible in the graphical window.
-- [ ] Object movement is visible in the graphical window.
-- [ ] Collectibles disappear after collection.
-- [ ] Rendering does not modify gameplay state.
+- [x] Input press and release events update Input_State.
+- [x] Jump events are generated once per intended press.
+- [x] Movement behaves correctly under real-time input.
+- [x] Player motion is visible in the graphical window.
+- [x] Object movement is visible in the graphical window.
+- [x] Collectibles disappear after collection.
+- [x] Rendering does not modify gameplay state.
 - [ ] Raspberry Pi build is validated.
 - [ ] Raspberry Pi runtime input is validated.
 - [ ] Raspberry Pi display output is validated.
 - [ ] Physical controller mapping is validated.
 
-Unchecked integration items are not evidence of failure.
+Verified on Windows by the scripted scenarios in `tests/game/scripts/check_window_demo.ps1` and a real-time run with real key presses. Unchecked items remain unverified and are not evidence of failure.
 They indicate work that has not yet been verified.
 
 ## Compiler warnings

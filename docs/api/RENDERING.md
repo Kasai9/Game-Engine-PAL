@@ -1,7 +1,7 @@
 # Rendering Interfaces and Draw Calls
 
 **Scope:** Game_Render_View, YARLib window/drawing/texture operations, and limitations of legacy demos.  
-**Status:** Existing interfaces; full PNG-backed graphical integration pending.  
+**Status:** Implemented. The graphical frontend loads a level, runs `Game_Simulation.Tick`, and draws the PNG sprites (verified on Windows, December 13, 2026).  
 **Index:** [Documentation map](../README.md)
 
 ---
@@ -40,29 +40,129 @@ but may create a missing PNG file through the asset manager.
 The renderer owns PNG decoding, texture caching, draw calls,
 display scaling, and screen-coordinate conversion.
 
-## Current graphical-demo limitation
+## The graphical frontend
 
-`game/demos/window_demo.adb` is a legacy graphical prototype.
-It draws hardcoded rectangles and moves the player using
-the original prototype movement overload.
+`game/demos/window_demo.adb` is the integrated frontend. It loads a real
+level file, runs the real `Game_Simulation`, and draws what
+`Game_Render_View` reports using the PNG files in `game/assets/sprites/`.
+It contains **no gameplay rules**: walls, crates, keys, gravity and
+jumping are all decided by `Game_Simulation`, and the picture follows.
+Changing the gameplay changes the graphical game with no change to the
+frontend.
 
-It does not load `game/levels/menu.txt`, initialize
-`Game_World`, or call `Game_Simulation.Tick`.
+### Start-up order
 
-Consequently, its rectangles are not authoritative runtime
-entities and their collision behavior can differ from the
-actual level.
+1. Find the repository root (`Game_Paths.Enter_Project_Root`), so the demo
+   starts from any folder.
+2. `Level_Data.Load` the level (default `game/levels/menu.txt`).
+3. `Game_World.Initialize`, `Player_Logic.Spawn`, `Game_Simulation.Initialize`.
+4. `Yarlib.Core.Init_Window`, then `Game_Renderer.Initialize`, which picks the
+   tile size from the level's dimensions.
+5. Enter the fixed-timestep loop (`Game.Frame_Loop.Run`).
 
-`game/demos/menu_demo.adb` loads `menu.txt` and
-uses level-aware movement, but it is also not a full
-`Game_Simulation` frontend.
+### Each frame
 
-The production graphical frontend must consume the actual
-loaded world and simulation. It must not duplicate gameplay
-rules in the rendering code.
+| Loop stage | What the frontend does |
+|---|---|
+| `Poll` (once per frame) | `Game_Controls.Poll` reads the keyboard and remembers each press. |
+| `Update` (60 per second) | Every 5th step is a gameplay tick: `Game_Controls.Fill` builds the `Input_State`, `Game_Simulation.Tick` advances the game, and `Game_Renderer.Snapshot` records the new state. |
+| `Draw` (once per frame) | `Game_Renderer.Draw` draws between the last two ticks (see *Gliding*) between `Begin_Drawing` and `End_Drawing`. |
 
-The current window demo must not be used as proof of
-integrated gameplay or PNG rendering.
+The window loop runs 60 steps per second. Gameplay moves in whole grid
+cells, so one gameplay tick is taken every `Steps_Per_Tick` (5) loop steps:
+**12 ticks per second**. Change that one constant in `window_demo.adb` to
+change the game speed. Holding a key moves the player 12 cells per second.
+
+### Packages
+
+| Package | Location | Role |
+|---|---|---|
+| `Yarlib.PNG` (`Load`) | `src/` | Decodes a PNG file into a bitmap. |
+| `Sprite_Images` | `game/src/graphics/` | Fits decoded artwork to the tile size. No window needed. |
+| `Sprite_Textures` | `game/src/graphics/` | Loads each sprite once and keeps its texture. |
+| `Screen_Layout` | `game/src/graphics/` | Tile size, camera placement, and gliding arithmetic. |
+| `Game_Controls` | `game/src/graphics/` | Keyboard to `Game_Commands.Input_State`. |
+| `Game_Renderer` | `game/src/graphics/` | Draws the level, the player, and the key counter. |
+| `Game_Paths` | `game/src/graphics/` | Finds the repository root. |
+
+None of these packages is used by the gameplay packages, and none changes
+the world, the player, or the simulation.
+
+### Drawing rules
+
+- **Order:** background, the level's own objects in render-view order, the
+  player last, then the heads-up display.
+- **Position:** a 1-based grid cell maps to `offset + (cell - 1) * tile`.
+- **Tile size:** the largest size from 24 to 64 pixels at which the whole
+  level fits the 1280 by 720 window. A smaller level is centred. A level
+  that does not fit even at 24 pixels is scrolled to follow the player and
+  stops at its edges.
+- **Gliding:** the renderer keeps the object positions from the last two
+  ticks and draws between them, so objects move smoothly from cell to cell
+  instead of jumping. An object that moves more than four cells in one tick
+  (a placement, not a move) is drawn at its new position at once.
+- **Sprites:** the sprite named by `Game_Render_View.Sprite_Name` is used,
+  which includes per-entity overrides. There is no code for any particular
+  prefab.
+- **Missing or broken images:** a missing PNG is created as the magenta
+  placeholder by `Resolve_Sprite_Asset` and then loaded like any other. A
+  PNG that cannot be decoded is reported once on standard error and drawn
+  as a magenta box with a black border, so an object is never invisible.
+- **Heads-up display:** one key icon per collected item in the top-left
+  corner. The window library cannot draw text yet (see
+  [R-005](../integration/RENDERER_REQUESTS.md)).
+
+### Controls
+
+| Action | Keys |
+|---|---|
+| Move | `A` / `D` or the left / right arrow keys |
+| Jump | `Space`, `W`, or the up arrow (one jump per press) |
+| Push or pull a crate | hold `E` or `Left Shift` while moving |
+| Quit | `Q` or `Esc` |
+
+A short tap on a key is remembered until the next gameplay tick, so it is
+never lost between ticks, and a jump request is delivered exactly once.
+
+### Running it
+
+From the repository root:
+
+```powershell
+.\scripts\pal.ps1 run demo
+```
+
+or build and run it directly:
+
+```powershell
+cd game
+alr build
+cd ..
+.\game\bin\window_demo.exe
+```
+
+The demo can be started from any folder. On Windows the SDL3 libraries must
+be findable (see `CROSS_PLATFORM_SETUP.md`).
+
+```text
+window_demo [LEVEL] [--frames N] [--shot FILE] [--script EVENTS]
+```
+
+| Option | Meaning |
+|---|---|
+| `LEVEL` | A level file. Default `game/levels/menu.txt`. |
+| `--frames N` | Run exactly N frames and exit. One loop step is taken per frame, so a run is repeatable on any computer. |
+| `--shot FILE` | Save the last frame as a PNG when the run ends. |
+| `--script EVENTS` | Key events for automated runs: `KEY+FRAME` presses and `KEY-FRAME` releases, comma separated. Keys: `a d w e q space left right up shift`. Example: `d+1,d-31,space+36,space-37`. |
+
+Example: walk to the key, jump, and save the result.
+
+```powershell
+.\game\bin\window_demo.exe --frames 90 --script "d+1,d-31,space+36,space-37" --shot key.png
+```
+
+The last line printed reports the tick count, items collected, the
+player's cell, and how many sprites loaded or failed.
 
 ## Verified Existing Interfaces
 
@@ -125,9 +225,17 @@ Chase's `window_demo.adb` uses this operation to display the player and obstacle
 function Load_Texture (Img : Bitmap) return Texture;
 ```
 
-Accepts an existing bitmap.
+Accepts an existing bitmap. It does not read files; a PNG file is first decoded with `Yarlib.PNG.Load` (below).
 
-It is not currently a direct filename-based PNG loader.
+### PNG Decoding
+
+**Package:** `Yarlib.PNG`
+
+```ada
+procedure Load (File : String; Img : out Bitmap_Access; Ok : out Boolean);
+```
+
+Decodes a PNG file into a new bitmap that the caller owns. It reads deflate-compressed data, all five scanline filters, every colour type (grey, RGB, palette, grey with alpha, RGBA), bit depths 1, 2, 4, 8 and 16, transparency from an alpha channel or a `tRNS` chunk, and Adam7 interlacing, for images of up to 16,777,216 pixels (4096 by 4096). Chunk checksums and the zlib checksum are verified. A missing, truncated, corrupt, or unsupported file gives `Ok = False` and `Img = null`; nothing is raised.
 
 ### Texture Drawing and Scaling
 

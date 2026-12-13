@@ -6,7 +6,7 @@ function Show-Usage {
     Write-Host @'
 Usage: .\scripts\pal.ps1 <command> [target]
   help         Show these commands.
-  build game   Build all 16 game programs.
+  build game   Build all 18 game programs.
   test all     Run all game, PNG, library, and engine tests.
   run demo     Build and launch the graphical window demo.
   run menu     Build and launch the terminal menu demo.
@@ -16,6 +16,21 @@ Usage: .\scripts\pal.ps1 <command> [target]
 '@
 }
 
+# The graphical demo needs SDL3.dll. Alire's MSYS2 keeps it outside the
+# default search path, so put the folder that has it on this process's PATH
+# (nothing permanent). Returns $false when SDL3 is not installed.
+function Use-Sdl3 {
+    $alireMsys = Join-Path $env:LOCALAPPDATA 'alire\cache\msys64'
+    $flavors = if ($env:YARLIB_MSYS_FLAVOR) { @($env:YARLIB_MSYS_FLAVOR) } else { @('ucrt64', 'mingw64') }
+    foreach ($flavor in $flavors) {
+        $bin = Join-Path (Join-Path $alireMsys $flavor) 'bin'
+        if (Test-Path (Join-Path $bin 'SDL3.dll')) {
+            $env:Path = "$bin;$env:Path"
+            return $true
+        }
+    }
+    return $false
+}
 function Build-Game {
     if (-not (Get-Command alr -ErrorAction SilentlyContinue)) {
         throw 'Alire (alr) was not found. Install Alire and open a new terminal.'
@@ -74,7 +89,8 @@ function Test-All {
     $tests = @('test_player_logic', 'test_prefabs', 'test_level_data',
                'frame_loop_test', 'test_game_world', 'test_game_interactions',
                'test_game_actions', 'test_player_physics', 'test_game_commands',
-               'test_game_simulation', 'test_game_render_view', 'test_sprite_assets')
+               'test_game_simulation', 'test_game_render_view', 'test_sprite_assets',
+               'test_screen_layout', 'test_sprite_images')
     foreach ($test in $tests) {
         if (-not (Invoke-Checked -Label $test -Executable (Join-Path $root "game/bin/$test.exe"))) {
             $failed = $true
@@ -157,8 +173,17 @@ try {
                 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
                     throw "Missing executable: $exe"
                 }
+                if ($name -eq 'window_demo' -and -not (Use-Sdl3)) {
+                    Write-Host "SDL3.dll was not found under $env:LOCALAPPDATA\alire\cache\msys64."
+                    Write-Host 'Install SDL3 for Alire''s MSYS2; see CROSS_PLATFORM_SETUP.md.'
+                    $result = 1
+                    break
+                }
                 & $exe
                 $result = $LASTEXITCODE
+                if ($result -eq -1073741515) {
+                    Write-Host 'The program could not start: a required DLL (usually SDL3.dll) was not found.'
+                }
             }
         }
     }

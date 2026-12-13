@@ -7,7 +7,7 @@ usage() {
   cat <<'EOF'
 Usage: ./scripts/pal.sh <command> [target]
   help         Show these commands.
-  build game   Build all 16 game programs.
+  build game   Build all 18 game programs.
   test all     Run all game, PNG, library, and engine tests.
   run demo     Build and launch the graphical window demo.
   run menu     Build and launch the terminal menu demo.
@@ -81,7 +81,8 @@ case "$command_name" in
     tests=(test_player_logic test_prefabs test_level_data frame_loop_test
            test_game_world test_game_interactions test_game_actions
            test_player_physics test_game_commands test_game_simulation
-           test_game_render_view test_sprite_assets)
+           test_game_render_view test_sprite_assets
+           test_screen_layout test_sprite_images)
     result=0
     for test in "${tests[@]}"; do
       run_checked "$test" "$ROOT" "$ROOT/game/bin/$test" || result=1

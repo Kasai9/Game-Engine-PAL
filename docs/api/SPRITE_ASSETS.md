@@ -1,7 +1,7 @@
 # Sprite Assets and PNG Generation
 
 **Scope:** Sprite keys, filenames, missing-image generation, default artwork, and entity sprite override.  
-**Status:** Implemented; renderer PNG display not yet integrated.  
+**Status:** Implemented. The graphical frontend decodes and draws these PNGs (verified December 13, 2026).  
 **Index:** [Documentation map](../README.md)
 
 ---
@@ -13,6 +13,8 @@
 | `Sprite_Assets` | `game/src/prefabs/` | Validate sprite keys and construct PNG paths |
 | `Sprite_Placeholder` | `game/src/prefabs/` | Generate labeled 128x128 magenta missing-sprite PNGs |
 | `Sprite_Asset_Manager` | `game/src/prefabs/` | Reuse existing files or request missing PNG generation |
+| `Sprite_Images` | `game/src/graphics/` | Decode a PNG and fit it to the on-screen tile size |
+| `Sprite_Textures` | `game/src/graphics/` | Load each sprite once and keep its texture |
 
 The asset naming convention is:
 
@@ -78,9 +80,31 @@ a second run reported 13 existing, zero created, zero failures.
 Existing artwork is not overwritten during ordinary sequential runs.
 The checked-in 128x128 magenta files are **placeholder artwork**,
 not final character or object illustrations. They may be replaced
-without changing prefab or entity identifiers. Chase's graphical
-frontend must use these production paths, never the isolated files
-under `tests/output/game/sprite_assets/`.
+without changing prefab or entity identifiers. The graphical frontend
+loads these production paths and never the isolated files under
+`tests/output/game/sprite_assets/`.
+
+## Replacing the placeholder artwork
+
+To change how an object looks, replace its PNG in `game/assets/sprites/`
+with the same file name and restart the demo. No code changes are needed.
+The graphical frontend picks the file up by its sprite key, so a new prefab
+or an entity with its own sprite override works the same way.
+
+| Question | Answer |
+|---|---|
+| Which formats? | Any ordinary PNG: grey, RGB, palette, grey with alpha, or RGBA; 1, 2, 4, 8 or 16 bits per channel; interlaced or not. Export from any image editor with default settings. |
+| Transparency? | Supported, through an alpha channel or a palette or colour-key transparency chunk. A transparent background shows the level behind the sprite. |
+| What size? | Any size up to 4096 by 4096 pixels; the 128 by 128 placeholders are a convenient size, and the artwork should be square because it is drawn into a square tile. |
+| Large artwork? | Artwork larger than the on-screen tile (up to 64 pixels) is averaged down once when the game starts, so detailed paintings stay smooth. A 1024 by 1024 image adds about 50 milliseconds to start-up. |
+| Pixel art? | Artwork already smaller than the tile (for example 16 by 16) keeps its own size and is enlarged with sharp edges, so pixel art is not blurred. |
+| A file is missing? | It is created as the magenta placeholder, never over existing artwork, and the game reports it on the console. |
+| A file is broken? | The game reports it once on the console and draws that object as a magenta box with a black border. The rest of the game is unaffected. |
+| Check a file | `.\game\bin\test_sprite_images.exe` decodes all 13 production sprites. |
+
+The loader was checked with 1024 by 1024 RGBA, 512 by 512 RGBA, 256 by 256
+RGB, 200 by 200 RGBA, and 16 by 16 two-bit palette artwork replacing five of
+the 13 placeholders at once.
 
 ## Independent entity sprite selection
 

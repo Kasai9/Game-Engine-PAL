@@ -1,7 +1,7 @@
 # Gameplay, Input and Simulation
 
 **Scope:** Current input commands, movement/action helpers, physics, and the authoritative simulation tick.  
-**Status:** Implemented and unit-tested; graphical frontend still separate.  
+**Status:** Implemented and unit-tested; used by the graphical frontend (verified December 13, 2026).  
 **Index:** [Documentation map](../README.md)
 
 ---
@@ -13,7 +13,7 @@ The gameplay and rendering-view changes have compiled and passed
 their respective regression tests. The PNG asset manager has created
 real 128x128 PNG files. Ada runtime tests and independent PNG decoding,
 CRC, pixel, and artwork-preservation checks have passed on Windows.
-Graphical PNG display through the renderer remains to be integrated.
+Graphical PNG display through the renderer was integrated on December 13, 2026 (see [RENDERING.md](RENDERING.md)).
 
 This section describes functioning interfaces. The proposed
 `Game_API` facade in Part II is still a future design and must
@@ -91,7 +91,7 @@ These declarations are from the current public Ada package specifications, and c
 - `Initialize(State, World, Player)` resets simulation counters and initializes physics.
 - `Tick(State, World, Player, Input) return Natural` executes exactly one movement/action/physics/collection update, returns pickups for that tick, and consumes `Input.Jump_Pressed`.
 
-**Integration rule:** Build one input state, advance `Game_Simulation.Tick` on each scheduled fixed step, then query `Game_Render_View`. The existing hardcoded graphical demo does **not** yet do this. See [rendering details](RENDERING.md) and the existing [team integration handoff](../../game/docs/GAMEPLAY_INTEGRATION_HANDOFF.md).
+**Integration rule:** Build one input state, advance `Game_Simulation.Tick` on each scheduled fixed step, then query `Game_Render_View`. `game/demos/window_demo.adb` does exactly this: `Game_Controls.Fill` builds the input state and `Game_Simulation.Tick` runs every fifth step of the 60-step loop (12 ticks per second). See [rendering details](RENDERING.md) and the existing [team integration handoff](../../game/docs/GAMEPLAY_INTEGRATION_HANDOFF.md).
 
 ## Related documentation
 

@@ -205,33 +205,20 @@ to screen coordinates, tile dimensions, and camera offsets.
 
 ## Current limitations
 
-- The existing window demo uses hardcoded rectangles
-  and prototype movement rather than the loaded game
-  world and Game_Simulation.
-- The terminal menu loads menu.txt but does not yet
-  exercise the full Game_Simulation update path.
-- The production graphical frontend must share the
-  authoritative gameplay simulation rather than
-  reproducing movement and collision in renderer code.
-- Missing-PNG creation, file integrity, placeholder appearance,
-  and artwork preservation have passed runtime validation.
-- PNG decoding, texture caching, and graphical PNG
-  display are not yet integrated.
-
-- The rendering adapter is not connected to Chase's actual
-  drawing routines.
-- The gameplay input structure is not connected to physical
-  keyboard or controller events.
-- Full graphical gameplay has not been validated.
-- Raspberry Pi 3 compatibility has not been validated.
-- Enemy behavior, hazard resolution, level transitions,
-  animation timing, and other gameplay features require
-  separate implementation and validation as needed.
-- The existing prefab Gravity flag does not, by itself,
-  mean that every world object has active physics.
-- This subsystem currently handles player vertical physics;
-  moving-world-object physics must be assessed separately.
-
+- The graphical demo (`game/demos/window_demo.adb`) loads a level, runs
+  `Game_Simulation.Tick`, and draws the PNG sprites. It was verified on
+  Windows on December 13, 2026; see [docs/api/RENDERING.md](../../docs/api/RENDERING.md).
+- The terminal menu loads menu.txt but does not exercise the full
+  Game_Simulation update path.
+- The graphical frontend shares the authoritative gameplay simulation and
+  contains no movement or collision code of its own.
+- Doors, switches, hazards, and enemies are drawn from the level, but their
+  interactions are not implemented in the gameplay code.
+- The window library cannot draw text, so the heads-up display shows one
+  key icon per collected item.
+- The input mapping covers the keyboard only; a hardware controller would
+  replace `Game_Controls`.
+- Raspberry Pi and macOS execution have not been verified.
 ## Build and testing
 
 From the repository root:

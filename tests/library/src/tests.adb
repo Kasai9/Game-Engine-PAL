@@ -10,12 +10,14 @@ with Bedrock;         use Bedrock;
 with Bedrock.Buffers;
 with Bedrock.Colors;  use Bedrock.Colors;
 with Ada.Command_Line;
+with Ada.Directories;
 with Ada.Text_IO;      use Ada.Text_IO;
 with Bedrock.Input;    use Bedrock.Input;
 with Yarlib;           use Yarlib;
 with Yarlib.Batch;     use Yarlib.Batch;
 with Yarlib.Console;
 with Yarlib.Core;      use Yarlib.Core;
+with Yarlib.PNG;
 with Yarlib.Game_Loop;
 with Yarlib.Renderer;
 with Yarlib.Input;
@@ -30,6 +32,8 @@ procedure Tests is
    Milestone : constant Natural := 1;
    --  0: seed as shipped. 1: batcher written.
 
+   use type Yarlib.PNG.Bitmap_Access;
+
    Failures : Natural := 0;
    Todos    : Natural := 0;
 
@@ -41,6 +45,7 @@ procedure Tests is
    procedure Test_Camera;
    procedure Test_Loop_And_Replay;
    procedure Test_Console;
+   procedure Test_PNG;
 
    procedure Check (Name : String; Cond : Boolean; Needs : Natural := 0) is
    begin
@@ -286,6 +291,162 @@ procedure Tests is
       Check ("re-register replaces", Console.Count = 1);
    end Test_Console;
 
+   ---------------------------------------------------------------------
+
+   --  The pictures in tests/library/fixtures/png, each described by the
+   --  formula in make_png_fixtures.ps1.
+   type Picture is
+     (Direct, Opaque, Grey, Grey_4, Grey_2, Grey_1, Pal_8, Pal_4, Pal_2_Alpha, Pal_1,
+      Grey_Alpha, Grey_Key, Rgb_Key);
+
+   function Expected (Kind : Picture; X, Y : Natural) return Color;
+
+   function Expected (Kind : Picture; X, Y : Natural) return Color is
+      V : constant Natural := 16 * X + Y;
+   begin
+      case Kind is
+         when Direct =>
+            return (Channel (16 * X), Channel (20 * Y), Channel ((3 * X * Y) mod 256),
+                    Channel (255 - 12 * X));
+         when Opaque =>
+            return (Channel (16 * X), Channel (20 * Y), Channel ((3 * X * Y) mod 256), 255);
+         when Grey =>
+            return (Channel (V), Channel (V), Channel (V), 255);
+         when Grey_4 =>
+            return (Channel (((X + Y) mod 16) * 17), Channel (((X + Y) mod 16) * 17),
+                    Channel (((X + Y) mod 16) * 17), 255);
+         when Grey_2 =>
+            return (Channel (((X + Y) mod 4) * 85), Channel (((X + Y) mod 4) * 85),
+                    Channel (((X + Y) mod 4) * 85), 255);
+         when Grey_1 =>
+            return (Channel (((X + Y) mod 2) * 255), Channel (((X + Y) mod 2) * 255),
+                    Channel (((X + Y) mod 2) * 255), 255);
+         when Pal_8 =>
+            return (Channel (V mod 256), Channel (255 - V mod 256), Channel ((3 * V) mod 256), 255);
+         when Pal_4 =>
+            return (Channel (16 * ((X + Y) mod 16)), Channel (255 - 16 * ((X + Y) mod 16)),
+                    Channel (8 * ((X + Y) mod 16)), 255);
+         when Pal_2_Alpha =>
+            return (Channel (85 * ((X + Y) mod 4)), Channel (255 - 85 * ((X + Y) mod 4)), 128,
+                    Channel (85 * ((X + Y) mod 4)));
+         when Pal_1 =>
+            return (Channel (255 * ((X + Y) mod 2)), 40, Channel (255 - 255 * ((X + Y) mod 2)),
+                    255);
+         when Grey_Alpha =>
+            return (Channel (V), Channel (V), Channel (V), Channel (255 - 12 * X));
+         when Grey_Key =>
+            return (Channel (V), Channel (V), Channel (V), (if V = 55 then 0 else 255));
+         when Rgb_Key =>
+            return (Channel (16 * X), Channel (20 * Y), Channel ((3 * X * Y) mod 256),
+                    (if X = 2 and then Y = 3 then 0 else 255));
+      end case;
+   end Expected;
+
+   --  The tests run from tests/output/library; a developer may run them
+   --  from the repository root or from tests/library.
+   function Fixture (Name : String) return String;
+
+   function Fixture (Name : String) return String is
+   begin
+      if Ada.Directories.Exists ("../../library/fixtures/png/" & Name) then
+         return "../../library/fixtures/png/" & Name;
+      elsif Ada.Directories.Exists ("tests/library/fixtures/png/" & Name) then
+         return "tests/library/fixtures/png/" & Name;
+      elsif Ada.Directories.Exists ("fixtures/png/" & Name) then
+         return "fixtures/png/" & Name;
+      else
+         return Name;
+      end if;
+   end Fixture;
+
+   procedure Check_Picture (Label, File : String; Kind : Picture);
+
+   procedure Check_Picture (Label, File : String; Kind : Picture) is
+      Img   : Yarlib.PNG.Bitmap_Access;
+      Ok    : Boolean;
+      Wrong : Natural := 0;
+   begin
+      Yarlib.PNG.Load (Fixture (File), Img, Ok);
+      Check (Label & " loads", Ok and then Img /= null);
+      if Ok and then Img /= null then
+         Check (Label & " is 16 x 12", Bedrock.Buffers.Width (Img.all) = 16
+                and then Bedrock.Buffers.Height (Img.all) = 12);
+         for Y in 0 .. 11 loop
+            for X in 0 .. 15 loop
+               if Bedrock.Buffers.Get (Img.all, X, Y) /= Expected (Kind, X, Y) then
+                  Wrong := Wrong + 1;
+               end if;
+            end loop;
+         end loop;
+         Check (Label & " pixels match (" & Wrong'Image & " wrong)", Wrong = 0);
+      end if;
+   end Check_Picture;
+
+   procedure Check_Rejected (Label, File : String);
+
+   procedure Check_Rejected (Label, File : String) is
+      Img : Yarlib.PNG.Bitmap_Access;
+      Ok  : Boolean;
+   begin
+      Yarlib.PNG.Load (Fixture (File), Img, Ok);
+      Check (Label & " is rejected", not Ok and then Img = null);
+   end Check_Rejected;
+
+   procedure Test_PNG is
+      Mine  : Bedrock.Buffers.Image := Bedrock.Buffers.Make (20, 7, Black);
+      Back  : Yarlib.PNG.Bitmap_Access;
+      Ok    : Boolean;
+      Wrong : Natural := 0;
+   begin
+      Check_Picture ("rgba 8-bit", "rgba8.png", Direct);
+      Check_Picture ("rgba 8-bit interlaced", "rgba8_adam7.png", Direct);
+      Check_Picture ("rgba 16-bit", "rgba16.png", Direct);
+      Check_Picture ("rgb 8-bit", "rgb8.png", Opaque);
+      Check_Picture ("rgb 8-bit interlaced", "rgb8_adam7.png", Opaque);
+      Check_Picture ("rgb 16-bit", "rgb16.png", Opaque);
+      Check_Picture ("grey 8-bit", "gray8.png", Grey);
+      Check_Picture ("grey 8-bit interlaced", "gray8_adam7.png", Grey);
+      Check_Picture ("grey 8-bit, every row filter", "gray8_filters.png", Grey);
+      Check_Picture ("grey 16-bit", "gray16.png", Grey);
+      Check_Picture ("grey 4-bit", "gray4.png", Grey_4);
+      Check_Picture ("grey 2-bit", "gray2.png", Grey_2);
+      Check_Picture ("grey 1-bit", "gray1.png", Grey_1);
+      Check_Picture ("palette 8-bit", "pal8.png", Pal_8);
+      Check_Picture ("palette 4-bit", "pal4.png", Pal_4);
+      Check_Picture ("palette 2-bit with alpha", "pal2a.png", Pal_2_Alpha);
+      Check_Picture ("palette 1-bit", "pal1.png", Pal_1);
+      Check_Picture ("grey with alpha", "gray_alpha8.png", Grey_Alpha);
+      Check_Picture ("grey colour key", "gray8_key.png", Grey_Key);
+      Check_Picture ("rgb colour key", "rgb8_key.png", Rgb_Key);
+
+      Check_Rejected ("missing file", "no_such_file.png");
+      Check_Rejected ("truncated file", "bad_truncated.png");
+      Check_Rejected ("file with a bad checksum", "bad_crc.png");
+      Check_Rejected ("file with a bad signature", "bad_signature.png");
+
+      --  Save and Load agree with each other.
+      for Y in 0 .. 6 loop
+         for X in 0 .. 19 loop
+            Bedrock.Buffers.Set (Mine, X, Y, (Channel (X * 12), Channel (Y * 30), 77,
+                                              Channel (255 - X * 5)));
+         end loop;
+      end loop;
+      Yarlib.PNG.Save (Mine, "roundtrip.png", Ok);
+      Check ("save writes a file", Ok);
+      Yarlib.PNG.Load ("roundtrip.png", Back, Ok);
+      Check ("saved file loads", Ok and then Back /= null);
+      if Ok and then Back /= null then
+         for Y in 0 .. 6 loop
+            for X in 0 .. 19 loop
+               if Bedrock.Buffers.Get (Back.all, X, Y) /= Bedrock.Buffers.Get (Mine, X, Y) then
+                  Wrong := Wrong + 1;
+               end if;
+            end loop;
+         end loop;
+         Check ("saved file round-trips (" & Wrong'Image & " wrong)", Wrong = 0);
+      end if;
+   end Test_PNG;
+
 begin
    Test_Raster;
    Test_Batch;
@@ -294,6 +455,7 @@ begin
    Test_Camera;
    Test_Loop_And_Replay;
    Test_Console;
+   Test_PNG;
    New_Line;
    if Todos > 0 then
       Put_Line (Todos'Image & " TODO (waiting on milestones above" & Milestone'Image & ")");

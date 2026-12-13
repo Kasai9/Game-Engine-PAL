@@ -93,7 +93,8 @@ and unfinished gameplay features.
 
 ### Priority 3 — Rendering Asset Adapter
 
-**Owner:** Chase
+**Owner:** Chase  
+**Status:** Done on December 13, 2026 (`Yarlib.PNG.Load`, `Sprite_Images`, `Sprite_Textures`, `Game_Renderer`; see [RENDERING.md](../api/RENDERING.md)).
 
 - Establish file-based sprite loading.
 - Implement name-based texture lookup.
@@ -148,8 +149,8 @@ The following require resolution before implementation:
 5. Whether events are consumed or persist in a read-only event history.
 6. Input command ordering and handling when multiple commands occur in one tick.
 7. Runtime behavior of overlapping entities and moving solid objects.
-8. Renderer texture cache ownership and replacement rules.
-9. Portable asset-root and path-resolution conventions.
+8. Renderer texture cache ownership and replacement rules. **Decided December 13, 2026:** `Sprite_Textures` owns the cache. A sprite is loaded once per run, so replaced artwork appears at the next start.
+9. Portable asset-root and path-resolution conventions. **Decided December 13, 2026:** the demo finds the repository root from any starting folder (`Game_Paths`); level and sprite paths stay relative to that root.
 10. Shadow interactions and deterministic replay semantics.
 
 ## Next Review
