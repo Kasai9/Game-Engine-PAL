@@ -1,5 +1,6 @@
 with Game_World;
 with Player_Logic;
+with Game_Simulation;
 
 -- Draws the game from Game_Render_View.
 --
@@ -9,9 +10,8 @@ with Player_Logic;
 -- or the simulation, and it contains no game rules: whether a wall blocks
 -- or a crate moves is decided by Game_Simulation, and the picture follows.
 --
--- Drawing order: background, the level's own objects in render-view order,
--- the player last, then the heads-up display (one key icon per collected
--- item, because the window library cannot draw text yet).
+-- Draws map entities, independent replays, the live player, effects and keys.
+-- The demo draws message and settings text after the world.
 package Game_Renderer is
 
    -- Chooses the tile size and camera for the loaded level and takes the
@@ -21,13 +21,22 @@ package Game_Renderer is
      (World         : Game_World.World_State;
       Player        : Player_Logic.Player_State;
       Window_Width  : Positive;
-      Window_Height : Positive);
+      Window_Height : Positive;
+      Vertical_Offset : Natural := 0);
 
    -- Records the state after a gameplay tick. Call after every
    -- Game_Simulation.Tick.
    procedure Snapshot
      (World  : Game_World.World_State;
-      Player : Player_Logic.Player_State);
+      Player : Player_Logic.Player_State;
+      Vertical_Offset : Natural := 0; Snap : Boolean := False);
+
+   function Player_Pixel_Y (Blend : Natural) return Integer;
+
+   -- The game uses this overload for precise position, animation and reset events.
+   procedure Snapshot (World : Game_World.World_State; Player : Player_Logic.Player_State;
+                       State : Game_Simulation.Simulation_State);
+   function Animation_Status return String;
 
    -- Draws the current frame. Call between Begin_Drawing and End_Drawing.
    -- Blend says how far the next tick has progressed, in thousandths

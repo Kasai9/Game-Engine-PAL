@@ -1,0 +1,20 @@
+[MAP]
+
+
+
+
+
+
+
+
+     ##
+  #  # O
+S #  #
+########
+[/MAP]
+
+[LEGEND]
+S = PLAYER_SPAWN
+# = BRICK_WALL
+O = WOODEN_CRATE
+[/LEGEND]

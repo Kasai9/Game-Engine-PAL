@@ -56,8 +56,7 @@ frontend.
    starts from any folder.
 2. `Level_Data.Load` the level (default `game/levels/menu.txt`).
 3. `Game_World.Initialize`, `Player_Logic.Spawn`, `Game_Simulation.Initialize`.
-4. `Yarlib.Core.Init_Window`, then `Game_Renderer.Initialize`, which picks the
-   tile size from the level's dimensions.
+4. Open the window, initialize the bitmap text atlas with `Game_Text.Initialize`, then pass `Sim.Physics.Vertical_Offset` to `Game_Renderer.Initialize`.
 5. Enter the fixed-timestep loop (`Game.Frame_Loop.Run`).
 
 ### Each frame
@@ -66,12 +65,9 @@ frontend.
 |---|---|
 | `Poll` (once per frame) | `Game_Controls.Poll` reads the keyboard and remembers each press. |
 | `Update` (60 per second) | Every 5th step is a gameplay tick: `Game_Controls.Fill` builds the `Input_State`, `Game_Simulation.Tick` advances the game, and `Game_Renderer.Snapshot` records the new state. |
-| `Draw` (once per frame) | `Game_Renderer.Draw` draws between the last two ticks (see *Gliding*) between `Begin_Drawing` and `End_Drawing`. |
+| `Draw` (once per frame) | `Game_Renderer.Draw` draws between the last two ticks between `Begin_Drawing` and `End_Drawing`. |
 
-The window loop runs 60 steps per second. Gameplay moves in whole grid
-cells, so one gameplay tick is taken every `Steps_Per_Tick` (5) loop steps:
-**12 ticks per second**. Change that one constant in `window_demo.adb` to
-change the game speed. Holding a key moves the player 12 cells per second.
+The window loop runs at 60 steps per second. The simulation and replay clock advance at 12 ticks per second. Settings suspend both clocks.
 
 ### Packages
 
@@ -90,36 +86,25 @@ the world, the player, or the simulation.
 
 ### Drawing rules
 
-- **Order:** background, the level's own objects in render-view order, the
-  player last, then the heads-up display.
-- **Position:** a 1-based grid cell maps to `offset + (cell - 1) * tile`.
-- **Tile size:** the largest size from 24 to 64 pixels at which the whole
-  level fits the 1280 by 720 window. A smaller level is centred. A level
-  that does not fit even at 24 pixels is scrolled to follow the player and
-  stops at its edges.
-- **Gliding:** the renderer keeps the object positions from the last two
-  ticks and draws between them, so objects move smoothly from cell to cell
-  instead of jumping. An object that moves more than four cells in one tick
-  (a placement, not a move) is drawn at its new position at once.
-- **Sprites:** the sprite named by `Game_Render_View.Sprite_Name` is used,
-  which includes per-entity overrides. There is no code for any particular
-  prefab.
-- **Missing or broken images:** a missing PNG is created as the magenta
-  placeholder by `Resolve_Sprite_Asset` and then loaded like any other. A
-  PNG that cannot be decoded is reported once on standard error and drawn
-  as a magenta box with a black border, so an object is never invisible.
-- **Heads-up display:** one key icon per collected item in the top-left
-  corner. The window library cannot draw text yet (see
-  [R-005](../integration/RENDERER_REQUESTS.md)).
+- The renderer draws level objects, each independent shadow, the live player, the death effect and the key counter. The demo then draws narrative text and the settings overlay.
+- Pass the complete simulation state to `Game_Renderer.Snapshot (World, Player, Sim)` after each tick. It preserves the previous and current X and precise Y. Screen Y and the vertical camera both use `((Player.Y - 1) * 256 + Vertical_Offset)` before interpolation and conversion to pixels. Restart events and large placements snap both endpoints.
+- The tile size ranges from 24 to 64 pixels. Small levels are centered. Larger levels scroll with the live player.
+- `Game_Animation.Configure` sets the count, FPS and loop policy per clip. Walk, push and pull loop at 8 FPS. Death and rebirth play once at 8 FPS. Jump follows ascent, apex, descent and landing. The surface of water loops at 4 FPS and submerged water uses the fill image. Facing left flips the source rectangle.
+- Sprite lookup checks the selected theme, then the matching file under `game/assets/sprites/`. Missing animation frames fall back to the actor or water's static sprite. A missing static sprite draws a magenta box. Gameplay opens artwork read-only. The bounded cache retains decoded textures for the lifetime of the window. YARLib has 256 texture handles and the font atlas uses one.
+- Theme directories under `game/assets/themes/` use lowercase sprite-key identifiers. A theme can supply any subset of the default relative paths. The settings list includes discovered themes and the built-in default.
 
 ### Controls
 
 | Action | Keys |
 |---|---|
 | Move | `A` / `D` or the left / right arrow keys |
-| Jump | `Space`, `W`, or the up arrow (one jump per press) |
+| Jump | `W` or Up |
+| Record a shadow and rewind | Space |
+| Restart and clear shadows | `R` |
 | Push or pull a crate | hold `E` or `Left Shift` while moving |
-| Quit | `Q` or `Esc` |
+| Open an adjacent settings terminal | Tap `E` or Left Shift without a direction |
+| Quit | `Q` |
+| Settings | Arrows navigate and adjust the theme, Enter selects or rebinds, Escape closes or cancels capture |
 
 A short tap on a key is remembered until the next gameplay tick, so it is
 never lost between ticks, and a jump request is delivered exactly once.
@@ -153,12 +138,12 @@ window_demo [LEVEL] [--frames N] [--shot FILE] [--script EVENTS]
 | `LEVEL` | A level file. Default `game/levels/menu.txt`. |
 | `--frames N` | Run exactly N frames and exit. One loop step is taken per frame, so a run is repeatable on any computer. |
 | `--shot FILE` | Save the last frame as a PNG when the run ends. |
-| `--script EVENTS` | Key events for automated runs: `KEY+FRAME` presses and `KEY-FRAME` releases, comma separated. Keys: `a d w e q space left right up shift`. Example: `d+1,d-31,space+36,space-37`. |
+| `--script EVENTS` | Key events for automated runs: `KEY+FRAME` presses and `KEY-FRAME` releases, comma separated. Use Bedrock key names such as `a`, `space`, `enter` and `escape`. Example: `d+1,d-31,w+36,w-37`. |
 
 Example: walk to the key, jump, and save the result.
 
 ```powershell
-.\game\bin\window_demo.exe --frames 90 --script "d+1,d-31,space+36,space-37" --shot key.png
+.\game\bin\window_demo.exe --frames 90 --script "d+1,d-31,w+36,w-37" --shot "$env:TEMP\pal-key.png"
 ```
 
 The last line printed reports the tick count, items collected, the

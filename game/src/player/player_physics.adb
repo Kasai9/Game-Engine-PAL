@@ -14,6 +14,15 @@ package body Player_Physics is
           (World, Player.X, Player.Y);
    end Valid_Position;
 
+   function Supported (Physics : Physics_State; Player : Player_Logic.Player_State;
+                       World : Game_World.World_State) return Boolean is
+      Feet : constant Integer := Player.Y * Subcells_Per_Tile + Physics.Vertical_Offset;
+   begin
+      return (Physics.Vertical_Offset = 0 and then
+              Game_World.Is_Blocked (World, Player.X, Player.Y + 1))
+        or else Game_World.Shadow_Surface (World, Player.X, Feet, 0, Subcells_Per_Tile) = Feet;
+   end Supported;
+
    -- Initializes vertical state at the player's current position.
    procedure Initialize
      (Physics : out Physics_State;
@@ -21,7 +30,7 @@ package body Player_Physics is
       World   : Game_World.World_State)
    is
    begin
-      Physics.Vertical_Velocity := 0;
+      Physics := (others => <>);
 
       Physics.Grounded :=
         Valid_Position (Player, World)
@@ -38,8 +47,7 @@ package body Player_Physics is
    begin
       if not Valid_Position (Player, World)
         or else Physics.Vertical_Velocity /= 0
-        or else not Game_World.Is_Blocked
-          (World, Player.X, Player.Y + 1)
+        or else not Supported (Physics, Player, World)
       then
          return False;
       end if;
@@ -50,73 +58,94 @@ package body Player_Physics is
       return True;
    end Jump;
 
-   -- Applies gravity and resolves vertical collisions.
+   procedure Begin_Step
+     (Physics : in out Physics_State; Player : Player_Logic.Player_State;
+      World : Game_World.World_State; Remaining : out Integer)
+   is
+   begin
+      if not Valid_Position (Player, World) then
+         Physics := (others => <>);
+         Remaining := 0;
+         return;
+      end if;
+
+      Physics.Vertical_Velocity := Integer'Min
+        (Physics.Vertical_Velocity + Gravity_Acceleration, Maximum_Fall_Speed);
+      Remaining := Physics.Vertical_Velocity;
+      Physics.Grounded := Remaining >= 0 and then Supported (Physics, Player, World);
+      if Physics.Grounded then
+         Remaining := 0;
+         Physics.Vertical_Velocity := 0;
+      end if;
+   end Begin_Step;
+
+   procedure Advance_Footprint
+     (Physics : in out Physics_State; Player : in out Player_Logic.Player_State;
+      World : Game_World.World_State; Remaining : in out Integer)
+   is
+      Offset : Integer := Physics.Vertical_Offset;
+      Distance : Integer;
+      Direction : constant Integer := (if Remaining < 0 then -1 else 1);
+   begin
+      if Remaining = 0 then
+         return;
+      elsif Offset = 0 then
+         -- The first subcell across an edge newly occupies the adjacent row.
+         if Game_World.Is_Blocked (World, Player.X, Player.Y + Direction) then
+            Physics.Vertical_Velocity := 0;
+            Physics.Grounded := Direction > 0 or else
+              Game_World.Is_Blocked (World, Player.X, Player.Y + 1);
+            Remaining := 0;
+            return;
+         end if;
+         Distance := Direction;
+      elsif Remaining < 0 then
+         Distance := Integer'Max (Remaining, -Offset);
+      else
+         Distance := Integer'Min (Remaining, Subcells_Per_Tile - Offset);
+      end if;
+
+      if Distance > 0 then
+         declare
+            Feet : constant Integer := Player.Y * Subcells_Per_Tile + Offset;
+            Surface : constant Integer :=
+              Game_World.Shadow_Surface (World, Player.X, Feet, Distance, Subcells_Per_Tile);
+         begin
+            if Surface /= Integer'Last then
+               Distance := Surface - Feet;
+               Remaining := Distance;
+               Physics.Vertical_Velocity := 0;
+               Physics.Grounded := True;
+            end if;
+         end;
+      end if;
+      Remaining := Remaining - Distance;
+      Offset := Offset + Distance;
+      if Offset < 0 then
+         Player.Y := Player.Y - 1;
+      elsif Offset = Subcells_Per_Tile then
+         Player.Y := Player.Y + 1;
+      end if;
+      Physics.Vertical_Offset := Offset mod Subcells_Per_Tile;
+      if Remaining = 0 and then Direction > 0 and then Physics.Vertical_Offset = 0
+        and then Game_World.Is_Blocked (World, Player.X, Player.Y + 1)
+      then
+         Physics.Vertical_Velocity := 0;
+         Physics.Grounded := True;
+      end if;
+   end Advance_Footprint;
+
    procedure Step
      (Physics : in out Physics_State;
       Player  : in out Player_Logic.Player_State;
       World   : Game_World.World_State)
    is
-      Direction : Integer;
-      Next_Y    : Integer;
+      Remaining : Integer;
    begin
-      if not Valid_Position (Player, World) then
-         Physics.Vertical_Velocity := 0;
-         Physics.Grounded := False;
-         return;
-      end if;
-
-      -- Standing on a surface prevents downward acceleration.
-      if Physics.Vertical_Velocity >= 0
-        and then Game_World.Is_Blocked
-          (World, Player.X, Player.Y + 1)
-      then
-         Physics.Vertical_Velocity := 0;
-         Physics.Grounded := True;
-         return;
-      end if;
-
-      Physics.Grounded := False;
-
-      -- Gravity gradually slows a jump and accelerates a fall.
-      if Physics.Vertical_Velocity < Maximum_Fall_Speed then
-         Physics.Vertical_Velocity :=
-           Physics.Vertical_Velocity + Gravity_Acceleration;
-      end if;
-
-      if Physics.Vertical_Velocity = 0 then
-         return;
-      end if;
-
-      Direction :=
-        (if Physics.Vertical_Velocity > 0 then 1 else -1);
-
-      -- Check every traversed cell to avoid passing through objects.
-      for I in 1 .. abs Physics.Vertical_Velocity loop
-         Next_Y := Player.Y + Direction;
-
-         if Game_World.Is_Blocked
-           (World, Player.X, Next_Y)
-         then
-            Physics.Vertical_Velocity := 0;
-
-            Physics.Grounded :=
-              Game_World.Is_Blocked
-                (World, Player.X, Player.Y + 1);
-
-            return;
-         end if;
-
-         Player.Y := Next_Y;
+      Begin_Step (Physics, Player, World, Remaining);
+      while Remaining /= 0 loop
+         Advance_Footprint (Physics, Player, World, Remaining);
       end loop;
-
-      Physics.Grounded :=
-        Physics.Vertical_Velocity >= 0
-        and then Game_World.Is_Blocked
-          (World, Player.X, Player.Y + 1);
-
-      if Physics.Grounded then
-         Physics.Vertical_Velocity := 0;
-      end if;
    end Step;
 
 end Player_Physics;

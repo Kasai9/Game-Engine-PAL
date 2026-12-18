@@ -3,6 +3,29 @@ with Prefab_Registry;
 
 package body Game_Interactions is
 
+   function Apply_Contact
+     (World : in out Game_World.World_State; X, Top, Bottom : Integer;
+      Collected : in out Natural) return Boolean
+   is
+   begin
+      if Game_World.Touches (World, Prefab_Registry.Spikes, X, Top, Bottom) then
+         return False;
+      end if;
+      Game_World.Update_Switches (World, X, Top, Bottom);
+      for Y in Top .. Bottom loop
+         Collected := Collected + Collect_At (World, X, Y);
+      end loop;
+      return True;
+   end Apply_Contact;
+
+   procedure Respawn
+     (World : in out Game_World.World_State; Player : out Player_Logic.Player_State)
+   is
+   begin
+      Game_World.Reset (World);
+      Player_Logic.Spawn (Player, World);
+   end Respawn;
+
    -- Collects all active collectible objects at a position.
    function Collect_At
      (World : in out Game_World.World_State;
@@ -29,14 +52,12 @@ package body Game_Interactions is
             Entity : constant Game_World.Entity_State :=
               Game_World.Get_Entity (World, Id);
 
-            Prefab : constant Prefab_Registry.Prefab_Definition :=
-              Prefab_Registry.Get_Prefab (Entity.Kind);
          begin
             if Entity.Active
               and then Entity.X = X
               and then Entity.Y = Y
               and then
-                Prefab.Interaction = Prefab_Registry.Collect
+                Prefab_Registry.Get_Prefab (Entity.Kind).Interaction = Prefab_Registry.Collect
             then
                -- Remove the item from gameplay and rendering.
                Game_World.Set_Entity_Active (World, Id, False);

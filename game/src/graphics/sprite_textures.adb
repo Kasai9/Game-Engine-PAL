@@ -1,126 +1,126 @@
-with Ada.Strings.Unbounded;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Text_IO;
 with Ada.Unchecked_Deallocation;
+with Sprite_Assets;
+with Game_Themes;
 with Sprite_Images;
 with Yarlib.PNG;
 with Yarlib.Textures;
 
 package body Sprite_Textures is
-
-   use Ada.Strings.Unbounded;
    use type Yarlib.PNG.Bitmap_Access;
+   procedure Free is new Ada.Unchecked_Deallocation (Yarlib.Bitmap, Yarlib.PNG.Bitmap_Access);
 
-   procedure Free is new Ada.Unchecked_Deallocation
-     (Yarlib.Bitmap, Yarlib.PNG.Bitmap_Access);
-
-   Max_Sprites : constant := 64;
-
-   -- One entry per sprite key that has been requested.
    type Slot is record
-      Key    : String (1 .. 32) := [others => ' '];
-      Length : Natural range 0 .. 32 := 0;
-      Ready  : Boolean := False;
-      Tex    : Yarlib.Texture;
+      Path : Unbounded_String;
+      Ready : Boolean := False;
+      Optional_Miss : Boolean := False;
+      Tex : Yarlib.Texture;
    end record;
-
-   Slots     : array (1 .. Max_Sprites) of Slot;
-   Used      : Natural := 0;
+   -- Successful uploads live for the window lifetime. Negative cache entries
+   -- also have a bound, so missing optional frames are not retried per draw.
+   Slots : array (1 .. 2 * Yarlib.Max_Textures) of Slot;
+   Used, Loaded, Failed : Natural := 0;
    Tile_Size : Positive := 64;
-   Loaded    : Natural := 0;
-   Failed    : Natural := 0;
-
-   procedure Report (Message : String);
-   procedure Remember (Name : String; Ready : Boolean; Tex : Yarlib.Texture);
-
-   procedure Report (Message : String) is
-   begin
-      Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, "sprites: " & Message);
-   end Report;
-
-   procedure Remember (Name : String; Ready : Boolean; Tex : Yarlib.Texture) is
-   begin
-      Used := Used + 1;
-      Slots (Used).Key (1 .. Name'Length) := Name;
-      Slots (Used).Length := Name'Length;
-      Slots (Used).Ready := Ready;
-      Slots (Used).Tex := Tex;
-      if Ready then
-         Loaded := Loaded + 1;
-      else
-         Failed := Failed + 1;
-      end if;
-   end Remember;
+   Cached_Theme : Unbounded_String;
 
    procedure Configure (Tile : Positive) is
    begin
       Tile_Size := Tile;
    end Configure;
 
-   procedure Get
-     (Item   : Game_Render_View.Render_Item;
-      Result : out Yarlib.Texture;
-      Found  : out Boolean)
-   is
-      Name : constant String := Game_Render_View.Sprite_Name (Item);
+   procedure Try_Path (Path : String; Result : out Yarlib.Texture; Found : out Boolean;
+                       Optional : Boolean := False) is
+      Img : Yarlib.PNG.Bitmap_Access := null;
+      Good : Boolean;
    begin
       Result := (others => <>);
       Found := False;
-      if not Item.Drawable then
-         return;
-      end if;
-
       for I in 1 .. Used loop
-         if Slots (I).Key (1 .. Slots (I).Length) = Name then
+         if Slots (I).Path = Path then
             Result := Slots (I).Tex;
             Found := Slots (I).Ready;
             return;
          end if;
       end loop;
-
-      if Used = Max_Sprites or else Name'Length = 0 or else Name'Length > 32 then
-         Report ("no room to load '" & Name & "'");
+      if Used = Slots'Last or else Loaded >= Yarlib.Max_Textures - 1 then
          return;
       end if;
+      Used := Used + 1;
+      Slots (Used).Path := To_Unbounded_String (Path);
+      Slots (Used).Optional_Miss := Optional;
+      Sprite_Images.Load_Fitted (Path, Tile_Size, Img, Good);
+      if Good then
+         Result := Yarlib.Textures.Load_Texture (Img.all);
+         Free (Img);
+         Slots (Used).Tex := Result;
+         Slots (Used).Ready := True;
+         Slots (Used).Optional_Miss := False;
+         Loaded := Loaded + 1;
+         Found := True;
+      elsif not Optional then
+         Failed := Failed + 1;
+         Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, "Sprite unavailable: " & Path);
+      end if;
+   exception
+      when others =>
+         Free (Img);
+         Failed := Failed + 1;
+   end Try_Path;
 
-      declare
-         Path    : Unbounded_String;
-         Ready   : Boolean;
-         Created : Boolean;
-         Img     : Yarlib.PNG.Bitmap_Access := null;
-         Ok      : Boolean := False;
-      begin
-         Game_Render_View.Resolve_Sprite_Asset (Item, Path, Ready, Created);
-         if Created then
-            Report ("'" & Name & "' had no image; wrote a placeholder to " & To_String (Path));
+   procedure Try_Asset (Relative : String; Result : out Yarlib.Texture; Found : out Boolean) is
+      Theme : constant String := Game_Themes.Current;
+   begin
+      -- Relative comes only from a validated sprite key or the clip library.
+      if Theme /= Cached_Theme then
+         declare
+            Kept : Natural := 0;
+         begin
+            for I in 1 .. Used loop
+               if not Slots (I).Optional_Miss then
+                  Kept := Kept + 1;
+                  if Kept /= I then
+                     Slots (Kept) := Slots (I);
+                  end if;
+               end if;
+            end loop;
+            Slots (Kept + 1 .. Used) := [others => (others => <>)];
+            Used := Kept;
+         end;
+         Cached_Theme := To_Unbounded_String (Theme);
+      end if;
+      if Theme /= "default" then
+         Try_Path (Game_Themes.Theme_Root & "/" & Theme & "/" & Relative,
+                   Result, Found, Optional => True);
+         if Found then
+            return;
          end if;
-         if Ready then
-            Sprite_Images.Load_Fitted (To_String (Path), Tile_Size, Img, Ok);
-         end if;
-         if Ok then
-            Result := Yarlib.Textures.Load_Texture (Img.all);
-            Free (Img);
-            Found := True;
-            Remember (Name, True, Result);
-         else
-            Report ("'" & Name & "' could not be loaded from '" & To_String (Path) & "'");
-            Remember (Name, False, Result);
-         end if;
-      exception
-         -- Whatever goes wrong while preparing one sprite must not stop the
-         -- game: that sprite is drawn as a visible placeholder instead.
-         when others =>
-            if Img /= null then
-               Free (Img);
-            end if;
-            Report ("'" & Name & "' could not be prepared");
-            Result := (others => <>);
-            Found := False;
-            Remember (Name, False, Result);
-      end;
+      end if;
+      Try_Path (Sprite_Assets.Sprite_Directory & "/" & Relative, Result, Found);
+   end Try_Asset;
+
+   procedure Get (Item : Game_Render_View.Render_Item; Result : out Yarlib.Texture;
+                  Found : out Boolean) is
+      Key : constant String := Game_Render_View.Sprite_Name (Item);
+   begin
+      if Item.Drawable and then Sprite_Assets.Is_Valid_Sprite_Key (Key) then
+         Try_Asset (Key & ".png", Result, Found);
+      else
+         Found := False;
+         Result := (others => <>);
+      end if;
    end Get;
 
+   procedure Get_Frame
+     (Item : Game_Render_View.Render_Item; Kind : Game_Animation.Clip;
+      Index : Game_Animation.Frame_Index; Result : out Yarlib.Texture; Found : out Boolean) is
+   begin
+      Try_Asset (Game_Animation.Relative_File (Kind, Index), Result, Found);
+      if not Found then
+         Get (Item, Result, Found);
+      end if;
+   end Get_Frame;
+
    function Loaded_Count return Natural is (Loaded);
-
    function Failed_Count return Natural is (Failed);
-
 end Sprite_Textures;

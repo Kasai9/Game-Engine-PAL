@@ -44,7 +44,7 @@ begin
 
    -- Load the level and initialize the world.
    Level_Data.Load
-     ("game/levels/menu.txt", Level, Success, Error);
+     ("tests/game/fixtures/reference_menu.txt", Level, Success, Error);
 
    if not Success then
       Put_Line ("FAIL: " & To_String (Error));

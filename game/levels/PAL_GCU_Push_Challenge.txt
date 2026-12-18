@@ -1,0 +1,33 @@
+[MAP]
+#########################################
+#  ####    ####   #   #                 #
+# #       #       #   #                 #
+# #  ##   #       #   #                 #
+# #   #   #       #   #                 #
+#  ####    ####    ###          K  G    #
+#                        ============   #
+#                                       #
+#                                       #
+#    =====                              #
+#                                       #
+#                                       #
+#   S       O            #              #
+#========================               #
+#                                       #
+#                         ^^^ ~~~ E B X #
+#=======================================#
+[/MAP]
+
+[LEGEND]
+# = BRICK_WALL
+= = GROUND
+S = PLAYER_SPAWN
+O = WOODEN_CRATE
+K = KEY_ITEM
+G = LEVEL_GOAL
+B = START_DOOR
+X = EXIT_DOOR
+E = BASIC_ENEMY
+^ = SPIKES
+~ = WATER
+[/LEGEND]

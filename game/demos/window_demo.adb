@@ -7,15 +7,24 @@ with Bedrock.Input;
 with Game.Frame_Loop;
 with Game_Commands;
 with Game_Controls;
+with Input_Bindings;
 with Game_Paths;
+with Game_Text;
+with Bedrock.Colors;
+with Region_Messages;
+with Game_Themes;
+with PAL_Preferences;
+with Settings_Overlay;
 with Game_Renderer;
 with Game_Simulation;
 with Game_World;
 with Level_Data;
 with Player_Logic;
 with Sprite_Textures;
+with Shadow_Replay;
 with Yarlib.Core;
 with Yarlib.PNG;
+with Yarlib.Shapes;
 
 -- The graphical Game Engine PAL demo.
 --
@@ -35,8 +44,7 @@ with Yarlib.PNG;
 --             KEY-FRAME (release), separated by commas. Example:
 --             d+10,d-40,space+60,space-61
 --
--- Controls: A / D or the arrow keys move, Space (or W) jumps, hold E or
--- Left Shift while moving to push or pull a crate, Q or Escape quits.
+-- Gameplay and settings controls are defined by Input_Bindings.
 procedure Window_Demo is
 
    use Ada.Text_IO;
@@ -67,6 +75,7 @@ procedure Window_Demo is
 
    Frame_Number : Natural := 0;
    Step_Count   : Natural := 0;
+   Last_Blend   : Natural := 0;
    Started      : constant Ada.Real_Time.Time := Ada.Real_Time.Clock;
 
    -- A scripted key event for automated runs.
@@ -98,38 +107,17 @@ procedure Window_Demo is
 
    function Key_Named (Name : String; Key : out Bedrock.Input.Key) return Boolean is
       use Bedrock.Input;
-      Lower : String := Name;
    begin
-      for C of Lower loop
-         if C in 'A' .. 'Z' then
-            C := Character'Val (Character'Pos (C) + 32);
-         end if;
-      end loop;
-      Key := Key_A;
-      if Lower = "a" then
-         Key := Key_A;
-      elsif Lower = "d" then
-         Key := Key_D;
-      elsif Lower = "w" then
-         Key := Key_W;
-      elsif Lower = "e" then
-         Key := Key_E;
-      elsif Lower = "q" then
-         Key := Key_Q;
-      elsif Lower = "space" then
-         Key := Key_Space;
-      elsif Lower = "left" then
-         Key := Key_Left;
-      elsif Lower = "right" then
-         Key := Key_Right;
-      elsif Lower = "up" then
-         Key := Key_Up;
-      elsif Lower = "shift" then
+      if Name = "shift" then
          Key := Key_Left_Shift;
+      elsif Name = "enter" then
+         Key := Key_Return;
       else
-         return False;
+         Key := Bedrock.Input.Key'Value ("KEY_" & Name);
       end if;
-      return True;
+      return Key /= Key_Unknown;
+   exception
+      when Constraint_Error => return False;
    end Key_Named;
 
    -- "d+10,d-40,space+60" -> three scripted events.
@@ -198,6 +186,15 @@ procedure Window_Demo is
          Ok := False;
    end Parse_Arguments;
 
+   procedure Save_Changes is
+   begin
+      if Settings_Overlay.Changed and then Frame_Limit = 0
+        and then not PAL_Preferences.Save (PAL_Preferences.Config_Directory)
+      then
+         Put_Line (Standard_Error, "Settings are active for this session. Could not save preferences.");
+      end if;
+   end Save_Changes;
+
    -- Once per frame: scripted key events (automated runs only), then
    -- the keyboard.
    procedure Poll is
@@ -207,7 +204,15 @@ procedure Window_Demo is
             Yarlib.Core.Inject (Bedrock.Input.Key_Event (E.Key, E.Down));
          end if;
       end loop;
-      Game_Controls.Poll;
+      if Settings_Overlay.Is_Open then
+         Settings_Overlay.Poll;
+         if not Settings_Overlay.Is_Open then
+            Game_Controls.Flush;
+            Save_Changes;
+         end if;
+      else
+         Game_Controls.Poll;
+      end if;
       Frame_Number := Frame_Number + 1;
    end Poll;
 
@@ -215,10 +220,23 @@ procedure Window_Demo is
    procedure Update (Dt : Game.Frame_Loop.Frame_Duration) is
       pragma Unreferenced (Dt);
    begin
+      if Settings_Overlay.Is_Open then
+         return;
+      end if;
       Step_Count := Step_Count + 1;
       if Step_Count = Steps_Per_Tick then
          Step_Count := 0;
          Game_Controls.Fill (Input);
+         if Input.Interact_Pressed and then not Input.Left_Held and then not Input.Right_Held
+           and then Game_World.Near_Settings
+             (World.all, Player.X, Player.Y,
+              Player.Y + Boolean'Pos (Sim.Physics.Vertical_Offset > 0))
+         then
+            Settings_Overlay.Open;
+            Game_Controls.Flush;
+            Step_Count := Steps_Per_Tick - 1;
+            return;
+         end if;
          declare
             Picked_Up : constant Natural :=
               Game_Simulation.Tick (Sim, World.all, Player, Input);
@@ -226,7 +244,7 @@ procedure Window_Demo is
          begin
             null;
          end;
-         Game_Renderer.Snapshot (World.all, Player);
+         Game_Renderer.Snapshot (World.all, Player, Sim);
       end if;
    end Update;
 
@@ -239,12 +257,32 @@ procedure Window_Demo is
         Natural'Min (1000, (Step_Count * 1000 + Alpha_Thousandths) / Steps_Per_Tick);
    begin
       Yarlib.Core.Begin_Drawing;
-      Game_Renderer.Draw (Blend, Sim.Collected_Total);
+      if not Settings_Overlay.Is_Open then
+         Last_Blend := Blend;
+      end if;
+      Game_Renderer.Draw (Last_Blend, Sim.Collected_Total);
+      if Region_Messages.Opacity (Sim.Message) > 0 then
+         declare
+            Text : constant String := Region_Messages.Caption (Sim.Message);
+            Alpha : constant Bedrock.Colors.Channel :=
+              Bedrock.Colors.Channel (Region_Messages.Opacity (Sim.Message));
+            X : constant Integer := (Window_Width - Text'Length * 18) / 2;
+         begin
+            Yarlib.Shapes.Draw_Rectangle (X - 12, Window_Height - 64, Text'Length * 18 + 24,
+                                         41, (12, 20, 32, Alpha));
+            Game_Text.Draw (Text, X, Window_Height - 54, 3, (255, 255, 255, Alpha));
+         end;
+      end if;
+      if Settings_Overlay.Is_Open then
+         Settings_Overlay.Draw (Game_World.Get_Settings (World.all).Shadow_Limit,
+                                Shadow_Replay.Count (Sim.Replay));
+      end if;
       Yarlib.Core.End_Drawing;
    end Draw;
 
    function Done return Boolean is
-     (Yarlib.Core.Window_Should_Close
+     (not Yarlib.Core.Window_Is_Open
+      or else Yarlib.Core.Input_State (Yarlib.Core.Default.all).Quit_Requested
       or else Game_Controls.Quit_Requested
       or else (Frame_Limit > 0 and then Frame_Number >= Frame_Limit));
 
@@ -275,15 +313,28 @@ begin
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
       return;
    end if;
+   Game_Themes.Discover;
+   if Frame_Limit = 0 then
+      PAL_Preferences.Load (PAL_Preferences.Config_Directory);
+   end if;
    Game_World.Initialize (World.all, Level);
    Player_Logic.Spawn (Player, World.all);
    Game_Simulation.Initialize (Sim, World.all, Player);
 
    Yarlib.Core.Init_Window (Window_Width, Window_Height, "Game Engine PAL");
-   Game_Renderer.Initialize (World.all, Player, Window_Width, Window_Height);
+   Game_Text.Initialize;
+   Game_Renderer.Initialize (World.all, Player, Window_Width, Window_Height,
+                             Sim.Physics.Vertical_Offset);
 
-   Put_Line ("Game Engine PAL: A/D or arrows move, Space jumps, E + move pushes or pulls, "
-             & "Q quits.");
+   declare
+      use Input_Bindings;
+      function Key_For (A : Action) return String is (Name (Get (A).Primary));
+   begin
+      Put_Line ("Move " & Key_For (Move_Left) & "/" & Key_For (Move_Right)
+                & ", jump " & Key_For (Jump) & ", create shadow " & Key_For (Create_Shadow)
+                & ", restart " & Key_For (Restart) & ", interact " & Key_For (Interact)
+                & ", quit " & Key_For (Quit));
+   end;
    if Frame_Limit > 0 then
       -- An automated run takes exactly one loop step per frame, so the same
       -- script gives the same result on any computer at any speed.
@@ -307,6 +358,9 @@ begin
          end if;
       end;
    end if;
+   if Settings_Overlay.Is_Open then
+      Save_Changes;
+   end if;
    Yarlib.Core.Close_Window;
 
    declare
@@ -320,7 +374,11 @@ begin
              & Natural'Image (Sim.Collected_Total) & ", player at ("
              & Image (Natural (Player.X)) & "," & Image (Natural (Player.Y)) & "), sprites loaded"
              & Natural'Image (Sprite_Textures.Loaded_Count) & ", failed"
-             & Natural'Image (Sprite_Textures.Failed_Count));
+             & Natural'Image (Sprite_Textures.Failed_Count) & ", midpoint y"
+             & Integer'Image (Game_Renderer.Player_Pixel_Y (500)) & ", shadows" & Natural'Image (Shadow_Replay.Count (Sim.Replay))
+             & ", clip " & Game_Renderer.Animation_Status
+             & ", settings " & Settings_Overlay.Status & ", caption "
+             & Region_Messages.Caption (Sim.Message) & " alpha" & Region_Messages.Opacity (Sim.Message)'Image);
 exception
    when E : Constraint_Error | Program_Error =>
       Put_Line ("Game Engine PAL stopped: " & Ada.Exceptions.Exception_Message (E));

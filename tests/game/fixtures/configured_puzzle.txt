@@ -1,0 +1,34 @@
+[MAP]
+######################
+#                    #
+#                  W #
+#                    #
+#ST~K D  O T D  ^   X#
+======================
+[/MAP]
+[LEGEND]
+# = BRICK_WALL
+= = GROUND
+S = PLAYER_SPAWN
+T = SWITCH
+D = GATE_DOOR
+O = WOODEN_CRATE
+K = KEY_ITEM
+^ = SPIKES
+W = SPIKES
+~ = WATER
+X = EXIT_DOOR
+[/LEGEND]
+[SETTINGS]
+WALK_TICKS_PER_CELL = 2
+WATER_WALK_TICKS_PER_CELL = 4
+SHADOW_LIMIT = 3
+[/SETTINGS]
+[SWITCHES]
+1 = (3,5), TOGGLE, 0
+2 = (12,5), HOLD, 0
+[/SWITCHES]
+[DOORS]
+10 = (7,5), OR(1)
+11 = (14,5), AND(1,2)
+[/DOORS]

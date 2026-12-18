@@ -1,0 +1,22 @@
+[MAP]
+
+
+             ^ K
+                 T
+                 D
+              W
+
+ STKO ~~~  ^D
+======================
+[/MAP]
+[LEGEND]
+S = PLAYER_SPAWN
+T = SWITCH
+D = GATE_DOOR
+K = KEY_ITEM
+O = WOODEN_CRATE
+~ = WATER
+^ = SPIKES
+W = SPIKES
+= = GROUND
+[/LEGEND]

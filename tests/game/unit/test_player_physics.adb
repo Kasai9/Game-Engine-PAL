@@ -33,7 +33,7 @@ procedure Test_Player_Physics is
 
 begin
    Level_Data.Load
-     ("game/levels/menu.txt", Level, Success, Error);
+     ("tests/game/fixtures/reference_menu.txt", Level, Success, Error);
 
    if not Success then
       raise Program_Error with
@@ -70,7 +70,7 @@ begin
    Player_Physics.Step (Physics, Player, World);
 
    Check
-     (Player.Y = 2,
+     (Player.Y = 4 and then Physics.Vertical_Offset > 0,
       "Player moves upward during jump");
 
    -- A second jump while airborne must be rejected.
@@ -85,25 +85,46 @@ begin
          "Double jump is rejected");
    end;
 
-   -- The ceiling at row 1 prevents movement through the wall.
-   Player_Physics.Step (Physics, Player, World);
-
-   Check
-     (Player.Y = 2
-      and then Physics.Vertical_Velocity = 0,
-      "Ceiling collision stops upward movement");
-
-   -- Gravity eventually returns the player to the floor.
-   for I in 1 .. 10 loop
-      Player_Physics.Step (Physics, Player, World);
-   end loop;
+   -- Measure from the grounded start, including the tick already taken.
+   declare
+      Tile      : constant Positive := Player_Physics.Subcells_Per_Tile;
+      Ticks     : Positive := 1;
+      Peak_Rise : Integer := (5 - Player.Y) * Tile - Physics.Vertical_Offset;
+      Apex_Row  : Integer := Player.Y;
+      Last_Row  : Integer;
+      Gradual   : Boolean := True;
+      procedure Trace is
+      begin
+         Put_Line ("Jump tick" & Ticks'Image & " row" & Player.Y'Image & " offset"
+                   & Physics.Vertical_Offset'Image & " velocity" & Physics.Vertical_Velocity'Image
+                   & " grounded " & Physics.Grounded'Image);
+      end Trace;
+   begin
+      Trace;
+      while not Physics.Grounded and then Ticks < 16 loop
+         Last_Row := Player.Y;
+         Player_Physics.Step (Physics, Player, World);
+         Ticks := Ticks + 1;
+         Trace;
+         Gradual := Gradual and then abs (Player.Y - Last_Row) <= 1;
+         Apex_Row := Integer'Min (Apex_Row, Player.Y);
+         Peak_Rise := Integer'Max
+           (Peak_Rise, (5 - Player.Y) * Tile - Physics.Vertical_Offset);
+      end loop;
+      Put_Line ("Measured jump:" & Peak_Rise'Image & " subcells in"
+                & Ticks'Image & " ticks (takeoff to landing)");
+      Check (Gradual and then Apex_Row = 3 and then Peak_Rise = 2 * Tile,
+             "Jump rises progressively by two tiles");
+      Check (Physics.Grounded and then Ticks in 9 .. 10,
+             "Ground-to-ground duration is 0.7 to 0.9 seconds at 12 Hz");
+   end;
 
    Check
      (Player.Y = 5 and then Physics.Grounded,
       "Gravity returns player to the floor");
 
    Check
-     (Physics.Vertical_Velocity = 0,
+     (Physics.Vertical_Velocity = 0 and then Physics.Vertical_Offset = 0,
       "Landing stops downward velocity");
 
    -- Repeated ticks must not move a grounded player.
@@ -135,10 +156,15 @@ begin
    Player_Physics.Step (Physics, Player, World);
 
    Check
-     (Player.Y = 4,
+     (Player.Y = 3 and then Physics.Vertical_Offset > 0,
       "Gravity moves unsupported player down");
 
-   Player_Physics.Step (Physics, Player, World);
+   Check (not Player_Physics.Jump (Physics, Player, World),
+          "Player cannot jump while falling");
+
+   for I in 1 .. 5 loop
+      Player_Physics.Step (Physics, Player, World);
+   end loop;
 
    Check
      (Player.Y = 5 and then Physics.Grounded,
@@ -162,12 +188,14 @@ begin
    end;
 
    -- Resetting physics clears any ongoing jump.
+   Player_Physics.Step (Physics, Player, World);
    Player_Logic.Spawn (Player, World);
    Player_Physics.Initialize (Physics, Player, World);
 
    Check
      (Physics.Grounded
       and then Physics.Vertical_Velocity = 0
+      and then Physics.Vertical_Offset = 0
       and then Player.Y = 5,
       "Respawn restores initial physics state");
 
@@ -181,6 +209,43 @@ begin
       and then Physics.Vertical_Velocity = 0
       and then Player.Y = 0,
       "Invalid player position is handled safely");
+
+   Level_Data.Load
+     ("tests/game/fixtures/jump_obstacles.txt", Level, Success, Error);
+   if not Success then
+      raise Program_Error with To_String (Error);
+   end if;
+   Game_World.Initialize (World, Level);
+
+   Player := (X => 7, Y => 11);
+   Player_Physics.Initialize (Physics, Player, World);
+   Check (Player_Physics.Jump (Physics, Player, World),
+          "Jump starts below low ceiling");
+   Player_Physics.Step (Physics, Player, World);
+   Player_Physics.Step (Physics, Player, World);
+   Check (Player.Y = 10 and then Physics.Vertical_Offset = 0
+          and then Physics.Vertical_Velocity = 0 and then not Physics.Grounded,
+          "Ceiling stops ascent at its lower face");
+   Check (not Player_Physics.Jump (Physics, Player, World),
+          "Ceiling contact does not grant a second jump");
+
+   Player := (X => 8, Y => 1);
+   Player_Physics.Initialize (Physics, Player, World);
+   declare
+      Fastest : Integer := 0;
+   begin
+      for I in 1 .. 16 loop
+         Player_Physics.Step (Physics, Player, World);
+         Fastest := Integer'Max (Fastest, Physics.Vertical_Velocity);
+         exit when Physics.Grounded;
+      end loop;
+      Check (Fastest = Player_Physics.Maximum_Fall_Speed,
+             "Long fall reaches the configured speed cap");
+      Check (Physics.Grounded and then Player.Y = 9
+             and then Physics.Vertical_Velocity = 0
+             and then Physics.Vertical_Offset = 0,
+             "Fast fall lands on the one-row crate above empty space");
+   end;
 
    if Failed then
       raise Program_Error with

@@ -123,7 +123,7 @@ begin
       Sprite_Images.Load_Fitted ("game/assets/sprites/no_such_sprite.png", 64, Img, Ok);
       Check ("a missing file is reported, not raised", not Ok and then Img = null);
 
-      Sprite_Images.Load_Fitted ("game/levels/menu.txt", 64, Img, Ok);
+      Sprite_Images.Load_Fitted ("tests/game/fixtures/reference_menu.txt", 64, Img, Ok);
       Check ("a file that is not a PNG is rejected", not Ok and then Img = null);
    end;
 

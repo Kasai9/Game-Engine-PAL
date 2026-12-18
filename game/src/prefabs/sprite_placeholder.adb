@@ -4,6 +4,7 @@ with Ada.Directories;
 with Bedrock.Buffers;
 with Bedrock.Colors;
 
+with Bitmap_Font; use Bitmap_Font;
 with Sprite_Assets;
 with Yarlib;
 with Yarlib.PNG;
@@ -12,133 +13,6 @@ package body Sprite_Placeholder is
 
    use Bedrock.Buffers;
    use Bedrock.Colors;
-
-   type Glyph is array (Positive range 1 .. 7) of String (1 .. 5);
-
-   Blank : constant Glyph :=
-     (others => "     ");
-
-   function Letter (Ch : Character) return Glyph is
-   begin
-      case Ada.Characters.Handling.To_Upper (Ch) is
-         when 'A' =>
-            return (" ### ", "#   #", "#   #", "#####",
-                    "#   #", "#   #", "#   #");
-         when 'B' =>
-            return ("#### ", "#   #", "#   #", "#### ",
-                    "#   #", "#   #", "#### ");
-         when 'C' =>
-            return (" ####", "#    ", "#    ", "#    ",
-                    "#    ", "#    ", " ####");
-         when 'D' =>
-            return ("#### ", "#   #", "#   #", "#   #",
-                    "#   #", "#   #", "#### ");
-         when 'E' =>
-            return ("#####", "#    ", "#    ", "#### ",
-                    "#    ", "#    ", "#####");
-         when 'F' =>
-            return ("#####", "#    ", "#    ", "#### ",
-                    "#    ", "#    ", "#    ");
-         when 'G' =>
-            return (" ####", "#    ", "#    ", "#  ##",
-                    "#   #", "#   #", " ####");
-         when 'H' =>
-            return ("#   #", "#   #", "#   #", "#####",
-                    "#   #", "#   #", "#   #");
-         when 'I' =>
-            return ("#####", "  #  ", "  #  ", "  #  ",
-                    "  #  ", "  #  ", "#####");
-         when 'J' =>
-            return ("#####", "    #", "    #", "    #",
-                    "    #", "#   #", " ### ");
-         when 'K' =>
-            return ("#   #", "#  # ", "# #  ", "##   ",
-                    "# #  ", "#  # ", "#   #");
-         when 'L' =>
-            return ("#    ", "#    ", "#    ", "#    ",
-                    "#    ", "#    ", "#####");
-         when 'M' =>
-            return ("#   #", "## ##", "# # #", "#   #",
-                    "#   #", "#   #", "#   #");
-         when 'N' =>
-            return ("#   #", "##  #", "# # #", "#  ##",
-                    "#   #", "#   #", "#   #");
-         when 'O' =>
-            return (" ### ", "#   #", "#   #", "#   #",
-                    "#   #", "#   #", " ### ");
-         when 'P' =>
-            return ("#### ", "#   #", "#   #", "#### ",
-                    "#    ", "#    ", "#    ");
-         when 'Q' =>
-            return (" ### ", "#   #", "#   #", "#   #",
-                    "# # #", "#  # ", " ## #");
-         when 'R' =>
-            return ("#### ", "#   #", "#   #", "#### ",
-                    "# #  ", "#  # ", "#   #");
-         when 'S' =>
-            return (" ####", "#    ", "#    ", " ### ",
-                    "    #", "    #", "#### ");
-         when 'T' =>
-            return ("#####", "  #  ", "  #  ", "  #  ",
-                    "  #  ", "  #  ", "  #  ");
-         when 'U' =>
-            return ("#   #", "#   #", "#   #", "#   #",
-                    "#   #", "#   #", " ### ");
-         when 'V' =>
-            return ("#   #", "#   #", "#   #", "#   #",
-                    " # # ", " # # ", "  #  ");
-         when 'W' =>
-            return ("#   #", "#   #", "#   #", "# # #",
-                    "# # #", "## ##", "#   #");
-         when 'X' =>
-            return ("#   #", "#   #", " # # ", "  #  ",
-                    " # # ", "#   #", "#   #");
-         when 'Y' =>
-            return ("#   #", "#   #", " # # ", "  #  ",
-                    "  #  ", "  #  ", "  #  ");
-         when 'Z' =>
-            return ("#####", "    #", "   # ", "  #  ",
-                    " #   ", "#    ", "#####");
-         when '0' =>
-            return (" ### ", "#   #", "#  ##", "# # #",
-                    "##  #", "#   #", " ### ");
-         when '1' =>
-            return ("  #  ", " ##  ", "# #  ", "  #  ",
-                    "  #  ", "  #  ", "#####");
-         when '2' =>
-            return (" ### ", "#   #", "    #", "   # ",
-                    "  #  ", " #   ", "#####");
-         when '3' =>
-            return ("#### ", "    #", "    #", " ### ",
-                    "    #", "    #", "#### ");
-         when '4' =>
-            return ("#   #", "#   #", "#   #", "#####",
-                    "    #", "    #", "    #");
-         when '5' =>
-            return ("#####", "#    ", "#    ", "#### ",
-                    "    #", "    #", "#### ");
-         when '6' =>
-            return (" ### ", "#    ", "#    ", "#### ",
-                    "#   #", "#   #", " ### ");
-         when '7' =>
-            return ("#####", "    #", "   # ", "  #  ",
-                    " #   ", " #   ", " #   ");
-         when '8' =>
-            return (" ### ", "#   #", "#   #", " ### ",
-                    "#   #", "#   #", " ### ");
-         when '9' =>
-            return (" ### ", "#   #", "#   #", " ####",
-                    "    #", "    #", " ### ");
-         when '_' =>
-            return ("     ", "     ", "     ", "     ",
-                    "     ", "     ", "#####");
-         when ' ' =>
-            return Blank;
-         when others =>
-            return ("#####", "    #", "   # ", "  #  ",
-                    "  #  ", "     ", "  #  ");
-      end case;
-   end Letter;
 
    procedure Rectangle
      (Img : in out Yarlib.Bitmap;

@@ -4,7 +4,8 @@ with Player_Logic;
 -- Coordinates player actions with the current game world.
 package Game_Actions is
 
-   -- Moves the player and collects items along the path.
+   -- Grid-only movement visits each crossed cell. Switches and pickups
+   -- apply in order. Spikes restore the world/player and end the move.
    -- Returns the number of collectibles picked up.
    function Move_Player
      (World   : in out Game_World.World_State;

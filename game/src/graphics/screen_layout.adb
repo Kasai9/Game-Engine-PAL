@@ -41,4 +41,14 @@ package body Screen_Layout is
       return From + (To - From) * Blend / 1000;
    end Lerp;
 
+   function Precise_Pixel
+     (Before, Now : Integer; Tile, Scale : Positive; Blend : Natural)
+      return Integer
+   is
+      Weighted : constant Long_Long_Integer :=
+        Long_Long_Integer (Before) * Long_Long_Integer (1000 - Blend)
+        + Long_Long_Integer (Now) * Long_Long_Integer (Blend);
+   begin
+      return Integer (Weighted * Long_Long_Integer (Tile) / (1000 * Long_Long_Integer (Scale)));
+   end Precise_Pixel;
 end Screen_Layout;

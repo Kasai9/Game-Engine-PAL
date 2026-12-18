@@ -146,15 +146,14 @@ properties while sharing reusable PNG assets.
 An empty sprite key clears an override. World reset
 restores the initial sprite selection.
 
-Visual state selection is implemented, but new switch
-and trigger gameplay has not yet been added.
+Switches select their off or on sprite as their state changes.
+Open puzzle gates disappear and closed gates use the exit-door artwork.
 
 ### Permanent sprite library and generator
 Location: game/assets/sprites/
 
-Contains 13 permanent 128x128 placeholder PNGs: one for every
-nonempty registered prefab (11), plus the optional visual keys
-switch_on and switch_off. Empty has no image.
+Prefab sprite keys resolve here. Switches use switch_on and switch_off,
+and puzzle gates reuse exit_door. Empty has no image.
 
 Generation source: game/tools/generate_default_sprites.adb
 Executable: game/bin/generate_default_sprites.exe
@@ -190,8 +189,21 @@ not a finalized physical controller layout.
 
 Vertical physics advances once per simulation tick.
 
-The current physics constants are measured in grid cells
-per simulation tick, not pixels or real-world units.
+Vertical velocity is measured in subcells per simulation tick, with 256
+subcells per tile. Walking uses separate dry and wet repeat intervals.
+
+To try the configured puzzle on Windows after building the game, run
+`game\bin\window_demo.exe tests/game/fixtures/configured_puzzle.txt`
+from the repository root with SDL3 on PATH. Walk right through the first
+switch and water to collect the key. Push the crate onto the second switch
+to hold its gate open. Touching spikes restarts the level. The default
+`pal run demo` command opens the editable playground.
+
+## Playing the replay and settings fixtures
+
+Launch `game/bin/window_demo.exe tests/game/fixtures/shadow_lab.txt` from the project root with SDL3 on PATH. Move with A/D or Left/Right. W or Up jumps. Space records an attempt and returns everyone to spawn. At capacity the current attempt continues. R clears all attempts. A shadow holds its final pose and can hold a switch or support a jump. The live player handles pickups and crates.
+
+Use `tests/game/fixtures/settings_terminal.txt` to try the terminal. Tap E beside it, use the arrows to navigate and Enter to rebind, then press Escape to return. E or Left Shift with a direction pushes or pulls. Q quits during gameplay. The default demo continues to load the editable playground.
 
 ## Coordinate system
 
@@ -212,10 +224,9 @@ to screen coordinates, tile dimensions, and camera offsets.
   Game_Simulation update path.
 - The graphical frontend shares the authoritative gameplay simulation and
   contains no movement or collision code of its own.
-- Doors, switches, hazards, and enemies are drawn from the level, but their
-  interactions are not implemented in the gameplay code.
-- The window library cannot draw text, so the heads-up display shows one
-  key icon per collected item.
+- Floor and ceiling spikes share the same upright sprite. Gates use the
+  existing door artwork. Independent enemy behavior is future work.
+- The heads-up display uses key icons. `Game_Text` draws settings and level messages with an in-memory bitmap font.
 - The input mapping covers the keyboard only; a hardware controller would
   replace `Game_Controls`.
 - Raspberry Pi and macOS execution have not been verified.
@@ -225,12 +236,11 @@ From the repository root:
 
     pal build game
 
-Run pal test all from the repository root for all 12 PAL tests, the Python 3
+Run pal test all from the repository root for the PAL tests, the Python 3
 PNG verifier, and the library/engine suites. Sources are under tests/game/,
 tests/library/, and tests/engine/; game executables remain in game/bin/.
 The test command never launches demos or generates permanent artwork.
-This consolidated layout has not yet been rebuilt or tested; previously
-recorded pass results refer to the earlier layout.
+Run `tests/game/scripts/check_window_demo.ps1` separately for the scripted graphical scenarios.
 
 See:
 game/docs/GAMEPLAY_TEST_CHECKLIST.md
@@ -253,9 +263,7 @@ asset runtime test passed 20 checks, and independent PNG file
 and pixel validation passed 9 checks. All 13 permanent default
 sprite PNGs were generated and preserved on a repeat run.
 
-The production graphical frontend, including PNG texture
-decoding and drawing, and Raspberry Pi integration remain
-incomplete.
+The Windows graphical frontend supports fractional movement, fixed-tick shadows, character and water animation, in-world settings and optional message regions. Raspberry Pi integration remains unverified.
 
 The gameplay subsystem is not, by itself, a complete
 playable graphical game.

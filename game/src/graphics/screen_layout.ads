@@ -34,4 +34,9 @@ package Screen_Layout is
       Blend    : Natural) return Integer
      with Pre => Blend <= 1000;
 
+   -- Interpolate zero-based world subcells before rounding to screen pixels.
+   function Precise_Pixel
+     (Before, Now : Integer; Tile, Scale : Positive; Blend : Natural)
+      return Integer with Pre => Blend <= 1000;
+
 end Screen_Layout;

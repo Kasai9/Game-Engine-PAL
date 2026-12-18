@@ -1,0 +1,12 @@
+[MAP]
+
+
+  @S O
+===========
+[/MAP]
+[LEGEND]
+@ = SETTINGS_TERMINAL
+S = PLAYER_SPAWN
+O = WOODEN_CRATE
+= = GROUND
+[/LEGEND]

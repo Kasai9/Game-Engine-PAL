@@ -16,18 +16,17 @@ package body Game_Actions is
       Remaining  : Integer := Delta_X;
       Previous_X : Integer;
    begin
-      -- Collect anything at the player's starting position.
-      Collected := Game_Interactions.Collect_At
-        (World, Player.X, Player.Y);
-
-      if Delta_X = 0 then
-         return Collected;
-      end if;
-
       Direction := (if Delta_X > 0 then 1 else -1);
 
-      -- Process movement one cell at a time.
-      while Remaining /= 0 loop
+      -- The grid-only action samples the start and every crossed cell.
+      loop
+         if not Game_Interactions.Apply_Contact
+           (World, Player.X, Player.Y, Player.Y, Collected)
+         then
+            Game_Interactions.Respawn (World, Player);
+            return 0;
+         end if;
+         exit when Remaining = 0;
          Previous_X := Player.X;
 
          -- Use the current world's collision information.
@@ -35,11 +34,6 @@ package body Game_Actions is
 
          -- Stop if an obstacle prevented movement.
          exit when Player.X = Previous_X;
-
-         -- Collect any items at the new position.
-         Collected := Collected +
-           Game_Interactions.Collect_At
-             (World, Player.X, Player.Y);
 
          Remaining := Remaining - Direction;
       end loop;

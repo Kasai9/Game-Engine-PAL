@@ -1,6 +1,8 @@
 with Ada.Command_Line;
 with Ada.Text_IO;
 with Screen_Layout;
+with Game_Animation;
+with Test_Game_Preferences;
 
 -- Tests the screen geometry used by the graphical frontend: tile size,
 -- camera placement and gliding between simulation ticks.
@@ -23,8 +25,21 @@ procedure Test_Screen_Layout is
 
 begin
    Put_Line ("SCREEN LAYOUT TESTS");
+   Test_Game_Preferences;
    New_Line;
 
+   declare
+      use Game_Animation;
+      Original : constant Definition := Get (Walk);
+   begin
+      Configure (Walk, (6, 12, True));
+      Check ("six-frame loop wraps", Frame (Walk, 5, 0) = 6 and then Frame (Walk, 6, 0) = 1);
+      Configure (Walk, Original);
+      Check ("one-shot ends on final frame", Frame (Death, 15, 0) = 4 and then Finished (Death, 6));
+      Check ("jump phases", Jump_Frame (-200, False) = 1 and then Jump_Frame (2, False) = 2
+             and then Jump_Frame (106, False) = 3 and then Jump_Frame (0, True) = 4);
+      Check ("water plays at four fps", Frame (Water_Surface, 3, 0) = 2);
+   end;
    -- Tile size
    Check ("menu level (20 x 6) in a 1280 x 720 window uses the largest tile",
           Choose_Tile (20, 6, 1280, 720) = Max_Tile);
@@ -61,6 +76,13 @@ begin
    Check ("an object that did not move does not drift", Lerp (10, 10, 700) = 10);
 
    New_Line;
+   if Failures = 0 then
+      Check ("fractional descent within one tile", Precise_Pixel (512, 568, 64, 256, 500) = 135);
+      Check ("fractional ascent within one tile", Precise_Pixel (562, 512, 64, 256, 500) = 134);
+      Check ("signed offset above origin", Precise_Pixel (-128, 0, 64, 256, 500) = -16);
+      Check ("landing endpoint", Precise_Pixel (832, 1024, 64, 256, 1000) = 256);
+      Check ("snapped endpoints stay fixed", Precise_Pixel (1024, 1024, 64, 256, 200) = 256);
+   end if;
    if Failures = 0 then
       Put_Line ("ALL SCREEN LAYOUT TESTS PASSED");
    else

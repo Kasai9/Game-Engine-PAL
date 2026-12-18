@@ -109,6 +109,17 @@ package body Prefab_Registry is
             return Create_Prefab
               (Level_Goal, Trigger, Complete_Level, "goal", 'G');
 
+         when Switch =>
+            return Create_Prefab
+              (Switch, Trigger, Environmental, "switch_off", 'T');
+
+         when Settings_Terminal =>
+            return Create_Prefab (Settings_Terminal, Trigger, Environmental, "switch_on", '@');
+
+         when Gate_Door =>
+            return Create_Prefab
+              (Gate_Door, Solid, Environmental, "exit_door", 'D');
+
       end case;
    end Get_Prefab;
 

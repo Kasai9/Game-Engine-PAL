@@ -26,7 +26,9 @@ type Object_Type is
    Water,
    Wooden_Crate,
    Spikes,
-   Level_Goal);
+   Level_Goal,
+   Switch,
+   Gate_Door);
 ```
 
 These identifiers represent registered kinds of objects.
@@ -44,7 +46,7 @@ type Collision_Type is
 
 These classify collision behavior.
 
-**Important:** `Trigger` and `Hazard` are currently classifications. Detection and effects are not yet implemented.
+The simulation checks a player's occupied rows for keys, switches, water and spikes. A closed puzzle gate participates in solid collision checks.
 
 ### Interaction Types
 
@@ -58,7 +60,7 @@ type Interaction_Type is
    Environmental);
 ```
 
-Interaction categories describe intended behavior. Their associated gameplay actions are not yet implemented.
+The simulation handles collection, switches and water. The start, exit and level-goal interaction tags are available for level progression.
 
 ### Prefab_Definition
 
@@ -147,8 +149,10 @@ Examples of current sprite identifiers:
 | Wooden_Crate | `wooden_crate` |
 | Spikes | `spikes` |
 | Level_Goal | `goal` |
+| Switch | `switch_off` initially by default, `switch_on` while on |
+| Gate_Door | `exit_door` while closed, hidden while open |
 
-These are logical sprite identifiers rather than loaded textures. All 11 current nonempty prefab default PNGs have been generated under `game/assets/sprites/`. This does not verify renderer texture loading, and future added prefabs require their own assets.
+These keys resolve under `game/assets/sprites/`. Multiple prefabs can share artwork while retaining distinct gameplay behavior.
 
 ---
 

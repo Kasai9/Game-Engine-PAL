@@ -8,6 +8,53 @@ package body Level_Data is
 
    use Ada.Strings.Unbounded;
 
+   type Config_Section is (Switches, Doors, Settings, Messages);
+   type Setting_Key is (Walk_Ticks_Per_Cell, Water_Walk_Ticks_Per_Cell, Shadow_Limit);
+   type Setting_Flags is array (Setting_Key) of Boolean;
+   procedure Parse_Entry
+     (Level : in out Level_Map; Section : Config_Section;
+      Line : String; Line_No : Positive; Seen_Settings : in out Setting_Flags) is separate;
+
+   function Get_Settings (Level : Level_Map) return Gameplay_Settings is
+     (Level.Settings);
+
+   function Region_At (Level : Level_Map; X, Top, Bottom : Integer) return Natural is
+   begin
+      for I in reverse Level.Regions.First_Index .. Level.Regions.Last_Index loop
+         declare
+            R : Message_Region renames Level.Regions (I);
+         begin
+            if X in R.X1 .. R.X2 and then Top <= R.Y2 and then Bottom >= R.Y1 then
+               return I;
+            end if;
+         end;
+      end loop;
+      return 0;
+   end Region_At;
+
+   function Message (Level : Level_Map; Id : Positive) return Message_Region is
+     (Level.Regions (Id));
+
+   function Switch_At (Level : Level_Map; X, Y : Positive) return Switch_Config is
+   begin
+      for Item of Level.Switches loop
+         if Item.X = X and then Item.Y = Y then
+            return Item;
+         end if;
+      end loop;
+      return (X => X, Y => Y, others => <>);
+   end Switch_At;
+
+   function Door_At (Level : Level_Map; X, Y : Positive) return Door_Config is
+   begin
+      for Item of Level.Doors loop
+         if Item.X = X and then Item.Y = Y then
+            return Item;
+         end if;
+      end loop;
+      return (X => X, Y => Y, others => <>);
+   end Door_At;
+
    -- Returns the number of columns in the loaded level.
    function Width (Level : Level_Map) return Natural is
    begin
@@ -56,13 +103,17 @@ package body Level_Data is
 
       type Section_State is
         (Expect_Map, Reading_Map, Expect_Legend,
-         Reading_Legend, Complete);
+         Reading_Legend, Reading_Config, Complete);
 
       File    : File_Type;
       Opened  : Boolean := False;
       State   : Section_State := Expect_Map;
       Spawns  : Natural := 0;
       Line_No : Natural := 0;
+      Has_Map_Content : Boolean := False;
+      Section : Config_Section := Switches;
+      Seen : array (Config_Section) of Boolean := [others => False];
+      Seen_Settings : Setting_Flags := [others => False];
 
       Invalid_Level : exception;
 
@@ -77,10 +128,6 @@ package body Level_Data is
       -- Stores one complete row without removing spaces.
       procedure Read_Map_Row (Line : String) is
       begin
-         if Line'Length = 0 then
-            Fail ("Empty map rows are not allowed");
-         end if;
-
          if Line'Length > Max_Width then
             Fail ("Map exceeds maximum width");
          end if;
@@ -89,16 +136,14 @@ package body Level_Data is
             Fail ("Map exceeds maximum height");
          end if;
 
-         if Level.Map_Width = 0 then
-            Level.Map_Width := Line'Length;
-         elsif Line'Length /= Level.Map_Width then
-            Fail ("All map rows must have the same width");
-         end if;
-
+         -- The grid starts filled with spaces, including the unwritten
+         -- suffix of each row. A blank line still consumes one row.
+         Level.Map_Width := Natural'Max (Level.Map_Width, Line'Length);
          Level.Map_Height := Level.Map_Height + 1;
 
          for X in Line'Range loop
             Level.Grid (Level.Map_Height, X) := Line (X);
+            Has_Map_Content := Has_Map_Content or else Line (X) /= ' ';
          end loop;
       end Read_Map_Row;
 
@@ -175,7 +220,7 @@ package body Level_Data is
 
                when Reading_Map =>
                   if Line = "[/MAP]" then
-                     if Level.Map_Height = 0 then
+                     if not Has_Map_Content then
                         Fail ("Map cannot be empty");
                      end if;
 
@@ -199,8 +244,37 @@ package body Level_Data is
                   end if;
 
                when Complete =>
-                  if Trim (Line, Ada.Strings.Both) /= "" then
-                     Fail ("Unexpected content after [/LEGEND]");
+                  declare
+                     Header : constant String := Trim (Line, Ada.Strings.Both);
+                  begin
+                     if Header /= "" then
+                        for Kind in Config_Section loop
+                           if Header = "[" & Kind'Image & "]" then
+                              if Seen (Kind) then
+                                 Fail ("Duplicate section " & Header);
+                              end if;
+                              Section := Kind;
+                              Seen (Kind) := True;
+                              State := Reading_Config;
+                              exit;
+                           end if;
+                        end loop;
+                        if State = Complete then
+                           Fail ("Unexpected configuration section: " & Header);
+                        end if;
+                     end if;
+                  end;
+
+               when Reading_Config =>
+                  if Trim (Line, Ada.Strings.Both) = "[/" & Section'Image & "]" then
+                     State := Complete;
+                  elsif Trim (Line, Ada.Strings.Both) /= "" then
+                     begin
+                        Parse_Entry (Level, Section, Line, Line_No, Seen_Settings);
+                     exception
+                        when E : Constraint_Error =>
+                           Fail (Ada.Exceptions.Exception_Message (E));
+                     end;
                   end if;
 
             end case;
@@ -236,6 +310,16 @@ package body Level_Data is
       if Spawns /= 1 then
          Fail ("Level must contain exactly one player spawn");
       end if;
+
+      -- Resolve forward references only after all sections have been read.
+      for Door of Level.Doors loop
+         for Id of Door.Inputs loop
+            if not (for some Item of Level.Switches => Item.Id = Id) then
+               Line_No := Door.Source_Line;
+               Fail ("Unknown switch ID" & Id'Image);
+            end if;
+         end loop;
+      end loop;
 
       Success := True;
 

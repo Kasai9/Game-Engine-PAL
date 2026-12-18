@@ -37,7 +37,7 @@ not be mistaken for an implemented Ada package.
 | `Game_Render_View` | `game/src/loop/` | Expose renderable objects and resolve their visual assets |
 
 `Game_Commands.Input_State` contains `Left_Held`,
-`Right_Held`, `Jump_Pressed`, and `Action_Held`.
+`Right_Held`, `Action_Held`, `Jump_Pressed`, `Shadow_Pressed`, `Restart_Pressed` and `Interact_Pressed`.
 
 The existing simulation interface is:
 
@@ -58,7 +58,7 @@ These declarations are from the current public Ada package specifications, and c
 
 ### Input — `game/src/player/game_commands.ads`
 
-- `Game_Commands.Input_State` holds `Left_Held`, `Right_Held`, `Jump_Pressed`, and `Action_Held`.
+- `Game_Controls.Fill` delivers held movement/action and latched action edges. `Input_Bindings` supplies the gameplay and settings maps.
 - `Build_Command(Input) return Game_Command` derives movement (-1, 0, +1), one-shot jump, and held action.
 - `Consume_Jump(Input)` clears a jump request while retaining held controls.
 - `Clear(Input)` releases all controls and pending requests.
@@ -79,17 +79,23 @@ These declarations are from the current public Ada package specifications, and c
 
 ### Physics — `game/src/player/player_physics.ads`
 
-- `Physics_State` stores `Vertical_Velocity` and `Grounded`.
+- `Physics_State.Vertical_Velocity` is signed integer subcells per tick. Negative values rise. The top of the one-tile player is `Vertical_Offset` subcells below the top of grid row `Player.Y`.
 - `Initialize(Physics, Player, World)`: resets physics for a starting position.
 - `Jump(Physics, Player, World) return Boolean`: begins a jump only when grounded.
 - `Step(Physics, Player, World)`: advances vertical physics by one simulation tick, checking solid collisions.
-- Current constants are `Gravity_Acceleration = 1`, `Maximum_Fall_Speed = 3`, `Jump_Impulse = -4` (grid cells per tick).
+- Each tile contains 256 subcells. A jump sets velocity to −258 subcells/tick. Each tick adds 52 subcells/tick² of gravity, caps the fall at 384 subcells/tick, then applies the resulting velocity.
+- From level ground, the player rises 206, 360, 462, then 512 subcells above the starting position in the first four ticks. The player lands on tick 9, or 0.75 seconds at 12 Hz. Solid contacts align the player to a tile edge and clear vertical velocity.
+- The graphical snapshot reads `Physics.Vertical_Offset` directly from the simulation alongside the tile coordinates. The renderer interpolates that position for both the actor and camera.
 
 ### Simulation — `game/src/loop/game_simulation.ads`
 
-- `Simulation_State` contains `Physics`, `Collected_Total`, and `Tick_Count`.
-- `Initialize(State, World, Player)` resets simulation counters and initializes physics.
+- `Initialize(State, World, Player)` resets counters, physics and held-direction timing and reads the walking intervals from the loaded world.
+- Set `State.Walk_Ticks_Per_Cell := 2` after initialization for a slower cadence. A new direction moves immediately, then attempts a walk, push or pull every second tick while held. Opposing directions cancel. Jump and gravity advance on every tick at either cadence.
 - `Tick(State, World, Player, Input) return Natural` executes exactly one movement/action/physics/collection update, returns pickups for that tick, and consumes `Input.Jump_Pressed`.
+- Each tick checks the player's full one-tile body at the start, after a horizontal step, and as its top or bottom edge crosses a new row. Switches, crate occupancy, gates and pickups update in travel order. A closing gate waits for its doorway to clear.
+- Spikes end the tick, rewind every saved shadow and start a fresh live attempt. Space seals the live recording and rewinds while slots are available. R resets the world and discards all recordings.
+- `Shadow_Replay` records tick zero and up to 3,600 subsequent poses per attempt. All tracks together use at most 65,536 samples. Completed or truncated tracks hold their last pose. Shadows operate switches and provide one-way platforms. Their recorded positions remain authoritative through changed gates. The live player controls crates and collects keys.
+- Contacts with optional message regions use the live player's swept footprint. Message fades advance once per gameplay tick. The settings overlay freezes physics, recording, replay and message fades.
 
 **Integration rule:** Build one input state, advance `Game_Simulation.Tick` on each scheduled fixed step, then query `Game_Render_View`. `game/demos/window_demo.adb` does exactly this: `Game_Controls.Fill` builds the input state and `Game_Simulation.Tick` runs every fifth step of the 60-step loop (12 ticks per second). See [rendering details](RENDERING.md) and the existing [team integration handoff](../../game/docs/GAMEPLAY_INTEGRATION_HANDOFF.md).
 

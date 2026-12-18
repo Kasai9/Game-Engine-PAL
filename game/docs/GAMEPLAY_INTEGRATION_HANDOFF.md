@@ -8,6 +8,14 @@ Prepared for:
 - Chase Grigsby — Rendering and frame-loop integration
 - Jacob Napoles — Platform integration
 
+## Windows demo integration for Milestones 6–10
+
+The demo takes one authoritative simulation tick every five loop steps. After each tick it calls `Game_Renderer.Snapshot (World, Player, Sim)`. The snapshot reads the live subcell offset, replay poses and gameplay outcomes. Restarts snap the interpolation endpoints. Initialize `Game_Text` once after opening the window and draw settings and level messages after drawing the world.
+
+Hardware input can supply the same `Game_Commands.Input_State` held controls and one-shot events. A full restart clears the replay history. A hazard rewinds the current attempt with its saved tracks. The window routes input exclusively to the overlay while settings are open and resumes the fixed clock on close.
+
+The graphical runtime searches themes and default artwork read-only. Keep the `shadow` sprite key and the relative animation layout when supplying alternative art. The level, physics and replay packages can run without a graphical window. The detailed contracts and playable examples live in [Rendering](../../docs/api/RENDERING.md) and [Player and levels](../../docs/api/PLAYER_AND_LEVELS.md).
+
 ## Integration goal
 
 Connect the existing Ada gameplay subsystem to the
@@ -198,10 +206,9 @@ The setter does not implement gameplay transitions.
 Future switches, triggers, doors, and animation states
 must be driven by gameplay state, not renderer logic.
 
-The 13 permanent placeholder PNGs are available in the actual
-`game/assets/sprites/` folder: brick_wall, ground, player, key,
+The default prefab sprite keys under `game/assets/sprites/` are brick_wall, ground, player, key,
 start_door, exit_door, enemy, water, wooden_crate, spikes, goal,
-switch_on, and switch_off (each with a `.png` extension).
+switch_on, and switch_off (each with a `.png` extension). The active artwork directory currently lacks `enemy.png`.
 `Empty` has no sprite. The switch names are visual states,
 not registered switch gameplay objects.
 
@@ -338,7 +345,7 @@ and should be discussed before altering working code.
 - The exact physical controller layout remains an
   integration decision.
 - Grid movement currently occurs in discrete cells.
-- Physics velocities are expressed in cells per tick.
+- Vertical velocity uses integer subcells per tick, with 256 subcells per tile. The graphical snapshot pairs the grid position with the simulation's fractional offset.
 - Input repeat frequency and game feel require
   real-time testing.
 - Camera movement and sprite animation are separate

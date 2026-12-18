@@ -1,0 +1,19 @@
+[MAP]
+
+
+ S     ^
+===========
+[/MAP]
+[LEGEND]
+S = PLAYER_SPAWN
+^ = SPIKES
+= = GROUND
+[/LEGEND]
+[SETTINGS]
+SHADOW_LIMIT = 0
+[/SETTINGS]
+[MESSAGES]
+(3,2,4,3), 2 = FIND THE SWITCH
+(5,3,5,3), 0 = GATE OPEN
+(6,3,6,3), 3 =
+[/MESSAGES]

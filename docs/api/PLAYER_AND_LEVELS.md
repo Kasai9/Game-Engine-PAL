@@ -146,7 +146,9 @@ S = PLAYER_SPAWN
 
 - Maximum width: 128 columns.
 - Maximum height: 64 rows.
-- All rows must have equal width.
+- Width is the length of the longest map row, including leading and trailing spaces.
+- Every line between the map markers counts as a row. Short rows are padded on the right with spaces, and blank rows stay in place.
+- A map must contain at least one non-space character.
 - Every non-space map symbol must be declared in the legend.
 - Duplicate legend symbols are rejected.
 - Unknown prefab names are rejected.
@@ -160,6 +162,52 @@ S = PLAYER_SPAWN
 - `Error` receives a diagnostic string.
 
 Level file paths are currently relative to the process's working directory when a relative path is supplied. A cross-platform resource-location policy is still required.
+
+`game/levels/menu.txt` is the editable playground. The historical 20×6 level and its legend are in `tests/game/fixtures/reference_menu.txt` for coordinate-based tests.
+
+### Optional puzzle sections
+
+After `[/LEGEND]`, each of the following sections can appear once, in any order. Coordinates are one-based and must contain the matching prefab. A switch or gate needs a legend entry but can omit its configuration entry entirely.
+
+```text
+[SWITCHES]
+1 = (3,5), TOGGLE, 0
+2 = (12,5), HOLD, 0
+[/SWITCHES]
+[DOORS]
+10 = (7,5), OR(1)
+11 = (14,5), AND(1,2)
+[/DOORS]
+[SETTINGS]
+WALK_TICKS_PER_CELL = 1
+WATER_WALK_TICKS_PER_CELL = 2
+SHADOW_LIMIT = 2
+[/SETTINGS]
+```
+
+Use uppercase keywords and decimal integers. Switch and door IDs are positive and unique within their respective sections. Each configuration coordinate may appear once. A door requires one or more distinct switch IDs in `AND(...)`, `OR(...)`, or `NOR(...)`. Forward references are valid. Unknown IDs, names, duplicate assignments, and malformed values produce loader errors with a line number.
+
+- `TOGGLE` flips on entry, `HOLD` follows occupancy, and `ONCE` stays on after its first contact. The final switch value is 0 (off) or 1 (on) at load and reset. A HOLD switch samples its current occupants on the first tick. The player and active wooden crates can occupy switches.
+- An unconfigured `SWITCH` is an initially off toggle. An unconfigured `GATE_DOOR` opens while any unconfigured switch in this world is on. A configured gate reads only its listed inputs.
+- The two walking settings specify positive repeat intervals in simulation ticks. The defaults above give half-speed walking in water. `SHADOW_LIMIT` defaults to two. An explicit zero disables recording.
+
+A playable example with a toggle gate, crate-operated HOLD gate, water, key, and both spike placements is in [configured_puzzle.txt](../../tests/game/fixtures/configured_puzzle.txt).
+
+### Settings terminals and message regions
+
+Map any unused legend character to `SETTINGS_TERMINAL`. It occupies a passable cell and responds to the interaction key on that cell or one cell orthogonally adjacent. The settings fixture uses `@`. The menu shows the level's remaining shadow slots. Interactive sessions store bindings and the theme in `GameEnginePAL/controls.cfg` under the user's configuration directory. Scripted frame-limited runs use defaults.
+
+The optional `[MESSAGES]` section defines invisible rectangles using inclusive one-based coordinates. Each entry gives the two corners, a fade duration of 0 to 120 simulation ticks, and a caption up to 60 characters.
+
+```text
+[MESSAGES]
+(3,2,4,3), 2 = FIND THE SWITCH
+(5,3,5,3), 0 = GATE OPEN
+(6,3,6,3), 3 =
+[/MESSAGES]
+```
+
+Entering a region replaces the caption. An empty caption fades the previous text out. Leaving a region keeps the caption on screen. Later entries take precedence where rectangles overlap. Any attempt restart clears the caption. The keyboard and message examples are playable in `tests/game/fixtures/settings_terminal.txt` and `message_regions.txt`.
 
 ### Width and Height
 

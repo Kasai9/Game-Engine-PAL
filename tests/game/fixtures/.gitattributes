@@ -1,0 +1,2 @@
+# Trailing spaces are level data and count toward the tested map width.
+*.txt whitespace=-blank-at-eol

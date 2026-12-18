@@ -33,7 +33,7 @@ procedure Test_Game_Interactions is
 begin
    -- Load the test level and create the world.
    Level_Data.Load
-     ("game/levels/menu.txt", Level, Success, Error);
+     ("tests/game/fixtures/reference_menu.txt", Level, Success, Error);
 
    if not Success then
       raise Program_Error with

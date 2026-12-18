@@ -49,7 +49,7 @@ procedure Test_Game_Render_View is
 
 begin
    Level_Data.Load
-     ("game/levels/menu.txt", Level, Success, Error);
+     ("tests/game/fixtures/reference_menu.txt", Level, Success, Error);
 
    if not Success then
       raise Program_Error with

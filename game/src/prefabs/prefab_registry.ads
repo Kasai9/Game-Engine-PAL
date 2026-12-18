@@ -22,7 +22,7 @@ package Prefab_Registry is
    type Object_Type is
      (Empty, Brick_Wall, Ground, Player_Spawn,
       Key_Item, Start_Door, Exit_Door, Basic_Enemy,
-      Water, Wooden_Crate, Spikes, Level_Goal);
+      Water, Wooden_Crate, Spikes, Level_Goal, Switch, Gate_Door, Settings_Terminal);
 
    -- Stores the default properties shared by objects of the same type
    -- Individual objects can maintain separate positions and runtime states

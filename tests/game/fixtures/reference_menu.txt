@@ -1,0 +1,19 @@
+
+[MAP]
+####################
+#                  #
+#       K          #
+#                  #
+# S       O    B X #
+====================
+[/MAP]
+
+[LEGEND]
+# = BRICK_WALL
+= = GROUND
+K = KEY_ITEM
+S = PLAYER_SPAWN
+O = WOODEN_CRATE
+B = START_DOOR
+X = EXIT_DOOR
+[/LEGEND]

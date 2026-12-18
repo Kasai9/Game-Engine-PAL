@@ -1,0 +1,12 @@
+[MAP]
+STD
+[/MAP]
+[LEGEND]
+S = PLAYER_SPAWN
+T = SWITCH
+D = GATE_DOOR
+[/LEGEND]
+[DOORS]
+2 = (3,1), OR(7)
+2 = (3,1), AND(7)
+[/DOORS]

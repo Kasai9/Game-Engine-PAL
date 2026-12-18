@@ -9,6 +9,7 @@ package Game_Commands is
       Right_Held   : Boolean := False;
       Jump_Pressed : Boolean := False;
       Action_Held  : Boolean := False;
+      Shadow_Pressed, Restart_Pressed, Interact_Pressed : Boolean := False;
    end record;
 
    -- One simulation command generated from the input state.

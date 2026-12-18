@@ -1,0 +1,13 @@
+[MAP]
+
+  S
+
+ #  #  
+   #
+
+[/MAP]
+
+[LEGEND]
+S = PLAYER_SPAWN
+# = BRICK_WALL
+[/LEGEND]
